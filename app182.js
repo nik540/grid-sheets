@@ -1,4 +1,3 @@
-// Главный координатор: связывает хранилище, рендер, меню и опциональные модули
 document.addEventListener('DOMContentLoaded', () => {
   const grid = document.getElementById('grid');
   const titleEl = document.getElementById('doc-title');
@@ -49,7 +48,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Единый интерфейс управления таблицей для меню и модулей
   const appApi = {
     getContext: () => ({ rows: state.rows, activeIndex, activeCol }),
     refresh,
@@ -107,6 +105,31 @@ document.addEventListener('DOMContentLoaded', () => {
       titleEl.textContent = state.title;
       refresh();
       triggerSave();
+    },
+
+    syncFromServer() {
+      statusEl.textContent = 'Загрузка...';
+      SheetStore.loadFromServer().then(serverState => {
+        if (serverState) {
+          state = serverState;
+          titleEl.textContent = state.title;
+          refresh();
+          statusEl.textContent = 'Файл ✓';
+        } else {
+          statusEl.textContent = 'Сервер недоступен';
+        }
+      });
+    },
+
+    exportJson() {
+      state.title = titleEl.textContent;
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(state.title || 'table').trim()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
   };
 
@@ -115,9 +138,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   titleEl.addEventListener('focus', () => { titleChangedSinceFocus = false; });
   titleEl.addEventListener('input', () => {
-    if (!textChangedSinceFocus) {
+    if (!titleChangedSinceFocus) {
       recordHistory();
-      textChangedSinceFocus = true;
+      titleChangedSinceFocus = true;
     }
     triggerSave();
   });
@@ -129,4 +152,5 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   refresh();
+  appApi.syncFromServer();
 });

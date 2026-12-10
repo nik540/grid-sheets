@@ -1,4 +1,3 @@
-// Модуль хранения данных, автосохранения, истории и правил доступа
 window.SheetModules = window.SheetModules || {};
 
 const SheetStore = (() => {
@@ -8,7 +7,6 @@ const SheetStore = (() => {
   let redoStack = [];
   let saveTimer = null;
 
-  // Начальное состояние таблицы
   let state = {
     title: 'Новая таблица',
     rows: [
@@ -18,42 +16,75 @@ const SheetStore = (() => {
     ]
   };
 
-  // Генерация уникального ID для каждой строки
   function uid() {
     return 'r_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
-  // Загрузка из localStorage
+  function normalizeState(raw) {
+    if (!raw || !Array.isArray(raw.rows)) return state;
+    raw.rows.forEach(r => {
+      if (!r.id) r.id = uid();
+      if (!r.lockedCols) r.lockedCols = {};
+    });
+    state = raw;
+    return state;
+  }
+
   function load() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (saved && Array.isArray(saved.rows)) {
-        saved.rows.forEach(r => {
-          if (!r.id) r.id = uid();
-          if (!r.lockedCols) r.lockedCols = {};
-        });
-        state = saved;
-      }
+      if (saved) normalizeState(saved);
     } catch (e) {}
     return state;
   }
 
-  // Автосохранение (250 мс)
+  async function loadFromServer() {
+    try {
+      const res = await fetch('/api/load', { cache: 'no-store' });
+      if (!res.ok) return null;
+      const remoteData = await res.json();
+      normalizeState(remoteData);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      return state;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function save(titleText, onStatus) {
     if (onStatus) onStatus('Сохранение...');
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
+
+    saveTimer = setTimeout(async () => {
+      state.title = titleText;
+      const payload = JSON.stringify(state);
+      let localOk = false;
+
       try {
-        state.title = titleText;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        if (onStatus) onStatus('Сохранено');
-      } catch (e) {
-        if (onStatus) onStatus('Не сохранено');
+        localStorage.setItem(STORAGE_KEY, payload);
+        localOk = true;
+      } catch (e) {}
+
+      try {
+        const res = await fetch('/api/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload
+        });
+        if (res.ok) {
+          if (onStatus) onStatus('Файл ✓');
+          return;
+        }
+      } catch (e) {}
+
+      if (onStatus) {
+        onStatus(localOk ? 'Локально ✓' : 'Ошибка');
       }
-    }, 250);
+    }, 300);
   }
 
-  // Запись снимка в историю (до 30 шагов)
   function pushHistory(titleText, activeIndex, activeCol) {
     state.title = titleText;
     history.push(JSON.stringify({ state, activeIndex, activeCol }));
@@ -61,7 +92,6 @@ const SheetStore = (() => {
     redoStack = [];
   }
 
-  // Отмена (Undo)
   function undo(titleText, activeIndex, activeCol) {
     if (!history.length) return null;
     state.title = titleText;
@@ -71,7 +101,6 @@ const SheetStore = (() => {
     return prev;
   }
 
-  // Возврат (Redo)
   function redo(titleText, activeIndex, activeCol) {
     if (!redoStack.length) return null;
     state.title = titleText;
@@ -87,6 +116,7 @@ const SheetStore = (() => {
     canUndo: () => history.length > 0,
     canRedo: () => redoStack.length > 0,
     load,
+    loadFromServer,
     save,
     pushHistory,
     undo,

@@ -6,16 +6,11 @@
   <title>Мои Таблицы</title>
   <link rel="stylesheet" href="style182.css">
 
-  <!-- ========================================================= -->
-  <!-- СТИЛИ ШАБЛОНОВ И ОТДЕЛЬНЫХ ЯЧЕЕК (редактируйте здесь)     -->
-  <!-- ========================================================= -->
   <style id="template-styles">
-    /* --- Шаблон 1: Обычная строка --- */
     .row { display: contents; }
     .row .col-left { font-weight: 500; }
     .row .col-right { opacity: 0.85; }
 
-    /* --- Шаблон 2: Заголовок --- */
     .header .col-full {
       grid-column: 1 / 3;
       background-color: var(--header-bg);
@@ -24,18 +19,14 @@
       border-right: none;
     }
 
-    /* --- Шаблон 3: Акцент --- */
     .accent .col-left {
       background-color: rgba(254, 247, 224, 0.25);
       color: #d97706;
       font-weight: 600;
       text-align: center;
     }
-    .accent .col-right {
-      font-style: italic;
-    }
+    .accent .col-right { font-style: italic; }
 
-    /* --- Шаблон 4: Карточка (Grid) --- */
     .gridcard .grid-cell {
       display: grid;
       grid-template-columns: 1fr auto;
@@ -50,7 +41,6 @@
     }
     .gridcard .el-desc { grid-area: desc; font-size: 13px; opacity: 0.75; }
 
-    /* --- Шаблон 5: Темный блок --- */
     .darkblock {
       grid-column: 1 / 3;
       background-color: rgba(94, 83, 115, 1);
@@ -85,9 +75,6 @@
 
   <div class="grid-table" id="grid"></div>
 
-  <!-- ========================================================= -->
-  <!-- HTML-ШАБЛОНЫ СТРОК И ЯЧЕЕК (редактируйте здесь)           -->
-  <!-- ========================================================= -->
   <template data-tpl="row" data-name="Строка">
     <div class="row-group row">
       <div class="cell col-left" data-col="0" contenteditable="true" spellcheck="false"></div>
@@ -134,13 +121,11 @@
     </div>
   </template>
 
-  <!-- Нижняя панель из 2 кнопок -->
   <div class="bottom-bar" id="bottom-bar">
     <button type="button" class="btn del-btn" id="btn-del">− Удалить</button>
     <button type="button" class="btn add-btn" id="btn-add">+ Строка</button>
   </div>
 
-  <!-- Меню по длительному нажатию на кнопку "+" -->
   <div class="overlay" id="overlay"></div>
   <div class="menu" id="tpl-menu">
     <div class="menu-section" id="tpl-section">
@@ -153,25 +138,23 @@
       <div id="convert-list"></div>
     </div>
 
-    <!-- Разделы подключаемых модулей (Темы, Режимы и т.д.) -->
     <div id="module-sections"></div>
 
-    <!-- История действий -->
+    <!-- Раздел работы с файлом на сервере Node.js -->
+    <div class="menu-section history-row" id="file-section">
+      <div class="option undo-option" id="btn-sync">🔄 Синхр. с файлом</div>
+      <div class="option undo-option" id="btn-export">⬇ Скачать JSON</div>
+    </div>
+
     <div class="menu-section history-row" id="history-section">
       <div class="option undo-option" id="btn-undo">↩ Отменить</div>
       <div class="option undo-option" id="btn-redo">↪ Вернуть</div>
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- ПОДКЛЮЧАЕМЫЕ JS-МОДУЛИ                                   -->
-  <!-- ========================================================= -->
-  <!-- Ядро и опциональные плагины (можно комментировать) -->
   <script src="store182.js"></script>
   <script src="themes182.js"></script>
   <script src="modes182.js"></script>
-
-  <!-- Разделённые модули интерфейса -->
   <script src="templates182.js"></script>
   <script src="renderer182.js"></script>
   <script src="menu182.js"></script>

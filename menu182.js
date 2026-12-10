@@ -1,4 +1,3 @@
-// Модуль всплывающего меню и обработки короткого/долгого нажатия на кнопку "+"
 window.SheetModules = window.SheetModules || {};
 
 window.SheetModules.menu = (() => {
@@ -16,12 +15,13 @@ window.SheetModules.menu = (() => {
       moduleSections: document.getElementById('module-sections'),
       historySection: document.getElementById('history-section'),
       btnUndo: document.getElementById('btn-undo'),
-      btnRedo: document.getElementById('btn-redo')
+      btnRedo: document.getElementById('btn-redo'),
+      btnSync: document.getElementById('btn-sync'),
+      btnExport: document.getElementById('btn-export')
     };
 
     const ModTemplates = window.SheetModules.templates;
 
-    // Заполнение списков шаблонов и конвертации
     ModTemplates.getAll().forEach(t => {
       const addOpt = document.createElement('div');
       addOpt.className = 'option';
@@ -45,7 +45,6 @@ window.SheetModules.menu = (() => {
       dom.convertList.appendChild(convOpt);
     });
 
-    // Обработка короткого тапа (добавить строку) и долгого удержания (меню)
     let holdTimer = null;
     let longPressed = false;
 
@@ -66,6 +65,20 @@ window.SheetModules.menu = (() => {
     dom.btnAdd.addEventListener('pointercancel', () => clearTimeout(holdTimer));
     dom.btnAdd.addEventListener('contextmenu', e => e.preventDefault());
 
+    if (dom.btnSync) {
+      dom.btnSync.addEventListener('click', () => {
+        appApi.syncFromServer();
+        close();
+      });
+    }
+
+    if (dom.btnExport) {
+      dom.btnExport.addEventListener('click', () => {
+        appApi.exportJson();
+        close();
+      });
+    }
+
     dom.btnUndo.addEventListener('click', () => { appApi.undo(); close(); });
     dom.btnRedo.addEventListener('click', () => { appApi.redo(); close(); });
     dom.overlay.addEventListener('click', close);
@@ -82,13 +95,11 @@ window.SheetModules.menu = (() => {
     const canStruct = ModModes ? ModModes.canModifyStructure() : true;
     const currentTpl = ModTemplates.getCurrentId();
 
-    // Раздел выбора шаблона
     dom.tplSection.style.display = canStruct ? 'block' : 'none';
     dom.tplList.querySelectorAll('.option').forEach(el => {
       el.classList.toggle('selected', el.dataset.tplId === currentTpl);
     });
 
-    // Раздел смены формата активной строки
     const hasActive = activeIndex !== null && Boolean(rows[activeIndex]);
     dom.convertSection.style.display = (canStruct && hasActive) ? 'block' : 'none';
     if (hasActive) {
@@ -98,12 +109,10 @@ window.SheetModules.menu = (() => {
       });
     }
 
-    // Вставка разделов из подключённых модулей (Темы, Режимы и т.д.)
     dom.moduleSections.innerHTML = '';
     if (ModThemes) ModThemes.renderMenu(dom.moduleSections, close, appApi);
     if (ModModes) ModModes.renderMenu(dom.moduleSections, close, appApi);
 
-    // Кнопки Undo / Redo
     const isReadOnly = ModModes && ModModes.getMode() === 'read';
     dom.historySection.style.display = isReadOnly ? 'none' : 'flex';
     dom.btnUndo.classList.toggle('disabled', !SheetStore.canUndo());
