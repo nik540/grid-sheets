@@ -1,8 +1,10 @@
+// Подключение встроенных модулей Node.js (без внешних зависимостей)
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
+// Конфигурация сервера и путей к файлам базы данных
 const PORT = 3000;
 const HOST = '0.0.0.0';
 const ROOT_DIR = __dirname;
@@ -10,10 +12,12 @@ const DATA_FILE = path.join(ROOT_DIR, 'data.json');
 const TEMP_FILE = path.join(ROOT_DIR, 'data.json.tmp');
 const BACKUP_DIR = path.join(ROOT_DIR, 'backups');
 
+// Создание папки для резервных копий при её отсутствии
 if (!fs.existsSync(BACKUP_DIR)) {
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
 }
 
+// Сопоставление расширений файлов с MIME-типами для браузера
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -21,6 +25,7 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8'
 };
 
+// Вспомогательная функция отправки JSON-ответа без кэширования
 function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -29,6 +34,7 @@ function sendJson(res, statusCode, payload) {
   res.end(JSON.stringify(payload));
 }
 
+// Атомарная запись данных на диск с предварительным бэкапом
 function saveTableAtomically(jsonString, callback) {
   if (fs.existsSync(DATA_FILE)) {
     const backupFile = path.join(BACKUP_DIR, 'data.backup.json');
@@ -43,7 +49,7 @@ function saveTableAtomically(jsonString, callback) {
   });
 }
 
-// Генерация чистого статического HTML + CSS файла без JavaScript
+// Сборка автономного статического HTML+CSS файла без JavaScript
 function buildStaticHtml(themeId) {
   const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
   const styleCss = fs.readFileSync(path.join(ROOT_DIR, 'style.css'), 'utf8');
@@ -100,8 +106,7 @@ function buildStaticHtml(themeId) {
   }).join('\n');
 
   const safeTitle = String(rawData.title || 'Таблица').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const validThemes = ['dark', 'contrast'];
-  const themeAttr = validThemes.includes(themeId) ? ` data-theme="${themeId}"` : '';
+  const themeAttr = themeId === 'dark' ? ' data-theme="dark"' : '';
 
   return `<!DOCTYPE html>
 <html lang="ru"${themeAttr}>
@@ -127,6 +132,7 @@ ${renderedRows}
 </html>`;
 }
 
+// Основной HTTP-сервер: обработка API-запросов и раздача файлов
 const server = http.createServer((req, res) => {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const cleanUrl = parsedUrl.pathname;

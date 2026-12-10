@@ -1,25 +1,32 @@
+// Инициализация пространства имён модулей
 window.SheetModules = window.SheetModules || {};
 
+// Модуль управления состоянием, автосохранением и историей (Undo/Redo)
 const SheetStore = (() => {
-  const STORAGE_KEY = 'grid_sheet_modular_v1';
+  const STORAGE_KEY = 'grid_sheet_modular_v2';
 
   let history = [];
   let redoStack = [];
   let saveTimer = null;
 
+  // Начальная структура документа по умолчанию с актуальными шаблонами
   let state = {
     title: 'Новая таблица',
     rows: [
-      { id: 'r1', tpl: 'header', cols: ['Раздел 1'], locked: false },
-      { id: 'r2', tpl: 'row', cols: ['Пункт 1', 'Описание'], locked: false, lockedCols: {} },
-      { id: 'r3', tpl: 'darkblock', cols: [{ text: 'Параметр' }, { text: 'Значение' }], locked: false, lockedCols: {} }
+      { id: 'r1', tpl: 'header', cols: ['Основной раздел'], locked: false },
+      { id: 'r2', tpl: 'darkblock', cols: [{ text: 'Тёмный блок' }, { text: 'С верхней рамкой' }], locked: false, lockedCols: {} },
+      { id: 'r3', tpl: 'darkblock-flat', cols: [{ text: 'Продолжение' }, { text: 'Без верхней рамки' }], locked: false, lockedCols: {} },
+      { id: 'r4', tpl: 'lightblock', cols: [{ text: 'Светлый блок' }, { text: 'С верхней рамкой' }], locked: false, lockedCols: {} },
+      { id: 'r5', tpl: 'lightblock-flat', cols: [{ text: 'Продолжение' }, { text: 'Без верхней рамки' }], locked: false, lockedCols: {} }
     ]
   };
 
+  // Генератор уникальных идентификаторов для строк
   function uid() {
     return 'r_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
+  // Приведение загруженных данных к актуальному формату
   function normalizeState(raw) {
     if (!raw || !Array.isArray(raw.rows)) return state;
     raw.rows.forEach(r => {
@@ -30,6 +37,7 @@ const SheetStore = (() => {
     return state;
   }
 
+  // Загрузка кэшированной таблицы из localStorage
   function load() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -38,6 +46,7 @@ const SheetStore = (() => {
     return state;
   }
 
+  // Асинхронная загрузка таблицы с бэкенда Node.js (/api/load)
   async function loadFromServer() {
     try {
       const res = await fetch('/api/load', { cache: 'no-store' });
@@ -53,6 +62,7 @@ const SheetStore = (() => {
     }
   }
 
+  // Отложенное гибридное автосохранение (в браузер и на диск сервера)
   function save(titleText, onStatus) {
     if (onStatus) onStatus('Сохранение...');
     clearTimeout(saveTimer);
@@ -62,11 +72,13 @@ const SheetStore = (() => {
       const payload = JSON.stringify(state);
       let localOk = false;
 
+      // Сохранение в локальный кэш браузера
       try {
         localStorage.setItem(STORAGE_KEY, payload);
         localOk = true;
       } catch (e) {}
 
+      // Отправка данных на сервер для записи в data.json
       try {
         const res = await fetch('/api/save', {
           method: 'POST',
@@ -85,6 +97,7 @@ const SheetStore = (() => {
     }, 300);
   }
 
+  // Запись текущего снимка таблицы в стек отмены (макс. 30 шагов)
   function pushHistory(titleText, activeIndex, activeCol) {
     state.title = titleText;
     history.push(JSON.stringify({ state, activeIndex, activeCol }));
@@ -92,6 +105,7 @@ const SheetStore = (() => {
     redoStack = [];
   }
 
+  // Откат на один шаг назад (Undo)
   function undo(titleText, activeIndex, activeCol) {
     if (!history.length) return null;
     state.title = titleText;
@@ -101,6 +115,7 @@ const SheetStore = (() => {
     return prev;
   }
 
+  // Возврат отменённого шага (Redo)
   function redo(titleText, activeIndex, activeCol) {
     if (!redoStack.length) return null;
     state.title = titleText;
@@ -110,6 +125,7 @@ const SheetStore = (() => {
     return next;
   }
 
+  // Публичный интерфейс модуля хранилища
   return {
     uid,
     getState: () => state,
