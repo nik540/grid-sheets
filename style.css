@@ -1,4 +1,3 @@
-/* Светлая тема (по умолчанию) */
 :root {
   --bg-color: #ffffff;
   --surface-color: #f8f9fa;
@@ -13,7 +12,6 @@
   --locked-bg: rgba(0, 0, 0, 0.04);
 }
 
-/* Тёмная тема */
 [data-theme="dark"] {
   --bg-color: #121212;
   --surface-color: #1e1e1e;
@@ -28,7 +26,6 @@
   --locked-bg: rgba(255, 255, 255, 0.05);
 }
 
-/* Контрастная тема */
 [data-theme="contrast"] {
   --bg-color: #000000;
   --surface-color: #000000;
@@ -159,7 +156,6 @@ body {
   box-shadow: inset 0 0 0 2px var(--accent-color);
 }
 
-/* Индикация заблокированных областей */
 .cell.is-locked {
   background-image: linear-gradient(var(--locked-bg), var(--locked-bg));
 }

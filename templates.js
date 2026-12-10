@@ -1,11 +1,9 @@
-// Модуль шаблонов и операций со строками (добавление, удаление, смена формата)
 window.SheetModules = window.SheetModules || {};
 
 window.SheetModules.templates = (() => {
   const templates = {};
   let currentTpl = null;
 
-  // Считывание всех <template data-tpl> из DOM
   function init() {
     document.querySelectorAll('template[data-tpl]').forEach(t => {
       const id = t.dataset.tpl;
@@ -30,7 +28,6 @@ window.SheetModules.templates = (() => {
     if (templates[id]) currentTpl = id;
   }
 
-  // Добавление новой строки (под активной или в конец)
   function addRow(rows, activeIndex) {
     const newRow = {
       id: SheetStore.uid(),
@@ -50,7 +47,6 @@ window.SheetModules.templates = (() => {
     }
   }
 
-  // Удаление строки (активной или последней)
   function deleteRow(rows, activeIndex) {
     if (!rows.length) return activeIndex;
 
@@ -63,7 +59,6 @@ window.SheetModules.templates = (() => {
     }
   }
 
-  // Изменение шаблона у выбранной строки
   function convertRow(rows, activeIndex, newTplId) {
     if (activeIndex === null || !rows[activeIndex]) return false;
     if (rows[activeIndex].tpl === newTplId) return false;

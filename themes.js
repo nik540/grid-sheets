@@ -1,5 +1,3 @@
-// Модуль переключения тем (Светлая, Тёмная, Контрастная)
-// Чтобы отключить модуль, закомментируйте <script src="themes.js"> в index.html
 window.SheetModules = window.SheetModules || {};
 
 window.SheetModules.themes = (() => {
@@ -16,7 +14,6 @@ window.SheetModules.themes = (() => {
     if (saved) currentTheme = saved;
   } catch (e) {}
 
-  // Применение темы к документу
   function applyTheme(id) {
     currentTheme = id;
     if (id === 'light') {
@@ -31,7 +28,6 @@ window.SheetModules.themes = (() => {
 
   applyTheme(currentTheme);
 
-  // Отрисовка раздела в меню
   function renderMenu(container, closeMenu) {
     const section = document.createElement('div');
     section.className = 'menu-section';
@@ -52,5 +48,8 @@ window.SheetModules.themes = (() => {
     container.appendChild(section);
   }
 
-  return { renderMenu };
+  return {
+    getTheme: () => currentTheme,
+    renderMenu
+  };
 })();

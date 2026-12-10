@@ -1,10 +1,8 @@
-// Модуль отрисовки сетки, ячеек, вложенных полей и привязки ввода
 window.SheetModules = window.SheetModules || {};
 
 window.SheetModules.renderer = (() => {
   let textChangedSinceFocus = false;
 
-  // Привязка редактирования к ячейке или вложенному полю
   function bindEditable(el, rIdx, cIdx, canEdit, callbacks, onUpdate) {
     el.spellcheck = false;
     el.setAttribute('spellcheck', 'false');
@@ -28,7 +26,6 @@ window.SheetModules.renderer = (() => {
     });
   }
 
-  // Полная перерисовка таблицы
   function renderGrid(gridEl, rows, activeIndex, callbacks) {
     const ModTemplates = window.SheetModules.templates;
     const ModModes = window.SheetModules.modes || null;
@@ -50,7 +47,6 @@ window.SheetModules.renderer = (() => {
         if (locked) cell.classList.add('is-locked');
 
         if (fields.length > 0) {
-          // Ячейка-контейнер с несколькими вложенными полями
           cell.addEventListener('pointerdown', () => callbacks.onSelect(rIdx, col));
           cell.addEventListener('click', e => {
             if (e.target === cell && fields[0] && canEdit) fields[0].focus();
@@ -74,7 +70,6 @@ window.SheetModules.renderer = (() => {
             });
           });
         } else {
-          // Одиночная ячейка
           if (typeof row.cols[col] === 'object' && row.cols[col] !== null) {
             row.cols[col] = Object.values(row.cols[col]).filter(Boolean).join(' ');
           }

@@ -44,18 +44,16 @@ function saveTableAtomically(jsonString, callback) {
 }
 
 // Генерация чистого статического HTML + CSS файла без JavaScript
-function buildStaticHtml() {
+function buildStaticHtml(themeId) {
   const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
   const styleCss = fs.readFileSync(path.join(ROOT_DIR, 'style.css'), 'utf8');
   const rawData = fs.existsSync(DATA_FILE)
     ? JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'))
     : { title: 'Таблица', rows: [] };
 
-  // Извлекаем пользовательские стили шаблонов из index.html
   const tplStyleMatch = indexHtml.match(/<style id="template-styles">([\s\S]*?)<\/style>/i);
   const tplStyles = tplStyleMatch ? tplStyleMatch[1] : '';
 
-  // Парсим все <template data-tpl="..."> из index.html
   const templates = {};
   const tplRegex = /<template[^>]*data-tpl="([^"]+)"[^>]*>([\s\S]*?)<\/template>/gi;
   let match;
@@ -64,18 +62,15 @@ function buildStaticHtml() {
   }
   const defaultTplKey = Object.keys(templates)[0];
 
-  // Собираем строки таблицы по шаблонам и данным
   const renderedRows = (rawData.rows || []).map(row => {
     let rowHtml = templates[row.tpl] || templates[defaultTplKey] || '';
 
-    // Подставляем данные в каждую ячейку (data-col="0", data-col="1"...)
     rowHtml = rowHtml.replace(
       /(<div[^>]*class="[^"]*\bcell\b[^"]*"[^>]*data-col="(\d+)"[^>]*>)([\s\S]*?)(<\/div>\s*(?=<div[^>]*data-col=|$))/gi,
       (full, openTag, colStr, innerHtml, closeTag) => {
         const colIdx = Number(colStr);
         const colData = row.cols ? row.cols[colIdx] : undefined;
 
-        // Если внутри ячейки есть вложенные поля data-field="..."
         if (/data-field="/i.test(innerHtml)) {
           const updatedInner = innerHtml.replace(
             /(<[^>]*data-field="([^"]+)"[^>]*>)([\s\S]*?)(<\/[^>]+>)/gi,
@@ -89,7 +84,6 @@ function buildStaticHtml() {
           return `${openTag}${updatedInner}${closeTag}`;
         }
 
-        // Обычная одиночная ячейка
         let val = innerHtml;
         if (colData !== undefined) {
           val = (typeof colData === 'object' && colData !== null)
@@ -100,16 +94,17 @@ function buildStaticHtml() {
       }
     );
 
-    // Очищаем служебные атрибуты редактирования
     return rowHtml
       .replace(/\s*contenteditable="[^"]*"/gi, '')
       .replace(/\s*spellcheck="[^"]*"/gi, '');
   }).join('\n');
 
   const safeTitle = String(rawData.title || 'Таблица').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const validThemes = ['dark', 'contrast'];
+  const themeAttr = validThemes.includes(themeId) ? ` data-theme="${themeId}"` : '';
 
   return `<!DOCTYPE html>
-<html lang="ru">
+<html lang="ru"${themeAttr}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -117,7 +112,6 @@ function buildStaticHtml() {
   <style>
 ${styleCss}
 ${tplStyles}
-/* Корректировки для статического просмотра без панели кнопок */
 body { padding-bottom: 24px; }
 .bottom-bar, .overlay, .menu, .mode-badge { display: none !important; }
   </style>
@@ -134,7 +128,8 @@ ${renderedRows}
 }
 
 const server = http.createServer((req, res) => {
-  const cleanUrl = req.url.split('?')[0];
+  const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const cleanUrl = parsedUrl.pathname;
 
   if (req.method === 'GET' && cleanUrl === '/api/ping') {
     return sendJson(res, 200, { status: 'online', time: Date.now() });
@@ -186,7 +181,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Скачивание JSON-базы
   if (req.method === 'GET' && cleanUrl === '/api/export') {
     fs.readFile(DATA_FILE, 'utf8', (err, raw) => {
       if (err) return sendJson(res, 404, { error: 'no_data_file' });
@@ -199,10 +193,10 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Скачивание чистого статического HTML + CSS файла без JavaScript
   if (req.method === 'GET' && cleanUrl === '/api/export-html') {
     try {
-      const staticHtml = buildStaticHtml();
+      const themeParam = parsedUrl.searchParams.get('theme') || 'light';
+      const staticHtml = buildStaticHtml(themeParam);
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Disposition': 'attachment; filename="table-static.html"'
@@ -214,7 +208,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Статика
   const relPath = cleanUrl === '/' ? 'index.html' : path.normalize(cleanUrl).replace(/^(\.\.[\/\\])+/, '').replace(/^\/+/, '');
   const filePath = path.join(ROOT_DIR, relPath);
   const ext = path.extname(filePath);
