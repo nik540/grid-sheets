@@ -141,10 +141,16 @@
     <div id="module-sections"></div>
 
     <!-- Раздел работы с файлом на сервере Node.js -->
-    <div class="menu-section history-row" id="file-section">
-      <div class="option undo-option" id="btn-sync">🔄 Синхр. с файлом</div>
-      <div class="option undo-option" id="btn-export">⬇ Скачать JSON</div>
+        <!-- Раздел работы с файлом и экспорта -->
+    <div class="menu-section" id="file-section">
+      <div class="menu-title">Файл и экспорт</div>
+      <div class="option-grid">
+        <div class="option" id="btn-sync">🔄 Синхр.</div>
+        <div class="option" id="btn-export">⬇ JSON</div>
+        <div class="option" id="btn-export-html">📄 HTML (без JS)</div>
+      </div>
     </div>
+
 
     <div class="menu-section history-row" id="history-section">
       <div class="option undo-option" id="btn-undo">↩ Отменить</div>

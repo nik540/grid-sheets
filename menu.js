@@ -17,7 +17,8 @@ window.SheetModules.menu = (() => {
       btnUndo: document.getElementById('btn-undo'),
       btnRedo: document.getElementById('btn-redo'),
       btnSync: document.getElementById('btn-sync'),
-      btnExport: document.getElementById('btn-export')
+      btnExport: document.getElementById('btn-export'),
+      btnExportHtml: document.getElementById('btn-export-html')
     };
 
     const ModTemplates = window.SheetModules.templates;
@@ -75,6 +76,13 @@ window.SheetModules.menu = (() => {
     if (dom.btnExport) {
       dom.btnExport.addEventListener('click', () => {
         appApi.exportJson();
+        close();
+      });
+    }
+
+    if (dom.btnExportHtml) {
+      dom.btnExportHtml.addEventListener('click', () => {
+        appApi.exportStaticHtml();
         close();
       });
     }

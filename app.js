@@ -4,24 +4,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const statusEl = document.getElementById('save-status');
   const modeBadge = document.getElementById('mode-badge');
   const btnDel = document.getElementById('btn-del');
-
+  
   const ModModes = window.SheetModules.modes || null;
   const ModTemplates = window.SheetModules.templates;
   const ModRenderer = window.SheetModules.renderer;
   const ModMenu = window.SheetModules.menu;
-
+  
   ModTemplates.init();
-
+  
   let state = SheetStore.load();
   let activeIndex = null;
   let activeCol = null;
   let titleChangedSinceFocus = false;
-
+  
   titleEl.textContent = state.title;
-
+  
   const triggerSave = () => SheetStore.save(titleEl.textContent, msg => { statusEl.textContent = msg; });
   const recordHistory = () => SheetStore.pushHistory(titleEl.textContent, activeIndex, activeCol);
-
+  
   function setActive(index, col = null) {
     activeIndex = index;
     activeCol = col;
@@ -29,16 +29,16 @@ document.addEventListener('DOMContentLoaded', () => {
       g.classList.toggle('active', i === index);
     });
   }
-
+  
   function syncPermissionsUI() {
     const canStruct = ModModes ? ModModes.canModifyStructure() : true;
     const canTitle = ModModes ? ModModes.canEditTitle() : true;
-
+    
     titleEl.contentEditable = canTitle ? 'true' : 'false';
     btnDel.classList.toggle('disabled', !canStruct);
     if (modeBadge && ModModes) modeBadge.textContent = ModModes.getBadge();
   }
-
+  
   function refresh() {
     syncPermissionsUI();
     ModRenderer.renderGrid(grid, state.rows, activeIndex, {
@@ -47,13 +47,13 @@ document.addEventListener('DOMContentLoaded', () => {
       onChange: triggerSave
     });
   }
-
+  
   const appApi = {
     getContext: () => ({ rows: state.rows, activeIndex, activeCol }),
     refresh,
     save: triggerSave,
     recordHistory,
-
+    
     addRow() {
       if (ModModes && !ModModes.canModifyStructure()) return;
       if (document.activeElement) document.activeElement.blur();
@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', () => {
       refresh();
       triggerSave();
     },
-
+    
     deleteRow() {
       if (ModModes && !ModModes.canModifyStructure()) return;
       if (!state.rows.length) return;
@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
       refresh();
       triggerSave();
     },
-
+    
     convertActiveRow(newTplId) {
       if (activeIndex === null || !state.rows[activeIndex]) return;
       if (state.rows[activeIndex].tpl === newTplId) return;
@@ -84,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
         triggerSave();
       }
     },
-
+    
     undo() {
       const res = SheetStore.undo(titleEl.textContent, activeIndex, activeCol);
       if (!res) return;
@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
       refresh();
       triggerSave();
     },
-
+    
     redo() {
       const res = SheetStore.redo(titleEl.textContent, activeIndex, activeCol);
       if (!res) return;
@@ -106,7 +106,7 @@ document.addEventListener('DOMContentLoaded', () => {
       refresh();
       triggerSave();
     },
-
+    
     syncFromServer() {
       statusEl.textContent = 'Загрузка...';
       SheetStore.loadFromServer().then(serverState => {
@@ -120,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
     },
-
+    
     exportJson() {
       state.title = titleEl.textContent;
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -131,11 +131,20 @@ document.addEventListener('DOMContentLoaded', () => {
       a.click();
       URL.revokeObjectURL(url);
     }
+    
+    exportStaticHtml() {
+      // Открывает скачивание чистого HTML+CSS файла с сервера (с учётом текущей темы)
+      window.location.href = '/api/export-html';
+    }
+    
+    
   };
-
+  
+  
+  
   ModMenu.init(appApi);
   btnDel.addEventListener('click', () => appApi.deleteRow());
-
+  
   titleEl.addEventListener('focus', () => { titleChangedSinceFocus = false; });
   titleEl.addEventListener('input', () => {
     if (!titleChangedSinceFocus) {
@@ -144,13 +153,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     triggerSave();
   });
-
+  
   document.addEventListener('pointerdown', e => {
     if (!e.target.closest('.grid-table') && !e.target.closest('.bottom-bar') && !e.target.closest('.menu')) {
       setActive(null, null);
     }
   });
-
+  
   refresh();
   appApi.syncFromServer();
 });
