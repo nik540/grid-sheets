@@ -117,7 +117,7 @@ const server = http.createServer((req, res) => {
   }
 
   // --- Статика: отдача HTML, CSS, JS ---
-  const relPath = cleanUrl === '/' ? 'index.html' : path.normalize(cleanUrl).replace(/^(\.\.[\/\\])+/, '').replace(/^\/+/, '');
+  const relPath = cleanUrl === '/' ? 'index182.html' : path.normalize(cleanUrl).replace(/^(\.\.[\/\\])+/, '').replace(/^\/+/, '');
   const filePath = path.join(ROOT_DIR, relPath);
   const ext = path.extname(filePath);
 
