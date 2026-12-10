@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ru" spellcheck="false">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Мои Таблицы</title>
+  <link rel="stylesheet" href="style182.css">
+
+  <!-- ========================================================= -->
+  <!-- СТИЛИ ШАБЛОНОВ И ОТДЕЛЬНЫХ ЯЧЕЕК (редактируйте здесь)     -->
+  <!-- ========================================================= -->
+  <style id="template-styles">
+    /* --- Шаблон 1: Обычная строка --- */
+    .row { display: contents; }
+    .row .col-left { font-weight: 500; }
+    .row .col-right { opacity: 0.85; }
+
+    /* --- Шаблон 2: Заголовок --- */
+    .header .col-full {
+      grid-column: 1 / 3;
+      background-color: var(--header-bg);
+      font-weight: 600;
+      font-size: 16px;
+      border-right: none;
+    }
+
+    /* --- Шаблон 3: Акцент --- */
+    .accent .col-left {
+      background-color: rgba(254, 247, 224, 0.25);
+      color: #d97706;
+      font-weight: 600;
+      text-align: center;
+    }
+    .accent .col-right {
+      font-style: italic;
+    }
+
+    /* --- Шаблон 4: Карточка (Grid) --- */
+    .gridcard .grid-cell {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      grid-template-areas: "title badge" "desc desc";
+      gap: 4px 8px;
+      align-items: center;
+    }
+    .gridcard .el-title { grid-area: title; font-weight: 600; color: var(--accent-color); }
+    .gridcard .el-badge {
+      grid-area: badge; font-size: 11px; padding: 2px 6px;
+      border-radius: 4px; background: var(--accent-soft); color: var(--accent-color); font-weight: 600;
+    }
+    .gridcard .el-desc { grid-area: desc; font-size: 13px; opacity: 0.75; }
+
+    /* --- Шаблон 5: Темный блок --- */
+    .darkblock {
+      grid-column: 1 / 3;
+      background-color: rgba(94, 83, 115, 1);
+      border-top: 1px dashed #ece89d;
+      display: grid;
+      grid-template: 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .darkblock .element {
+      padding: 8px 6px 8px 8px;
+      min-height: 44px;
+      display: grid;
+      justify-items: start;
+      align-items: start;
+      border-left: 1px dashed #ece89d;
+      border-right: none;
+      border-bottom: none;
+    }
+    .darkblock .element:first-child { border-left: none; }
+    .darkblock .content { color: #ffffff; font-weight: 700; display: inline-block; max-width: 100%; }
+    .darkblock .content__1 { color: #4AF6BB; font-weight: 700; display: inline-block; max-width: 100%; }
+  </style>
+</head>
+<body spellcheck="false">
+
+  <div class="top-bar" id="top-bar">
+    <div id="doc-title" contenteditable="true" spellcheck="false">Новая таблица</div>
+    <div class="status-group">
+      <span id="mode-badge" class="mode-badge"></span>
+      <span id="save-status">Готово</span>
+    </div>
+  </div>
+
+  <div class="grid-table" id="grid"></div>
+
+  <!-- ========================================================= -->
+  <!-- HTML-ШАБЛОНЫ СТРОК И ЯЧЕЕК (редактируйте здесь)           -->
+  <!-- ========================================================= -->
+  <template data-tpl="row" data-name="Строка">
+    <div class="row-group row">
+      <div class="cell col-left" data-col="0" contenteditable="true" spellcheck="false"></div>
+      <div class="cell col-right" data-col="1" contenteditable="true" spellcheck="false"></div>
+    </div>
+  </template>
+
+  <template data-tpl="header" data-name="Заголовок">
+    <div class="row-group header">
+      <div class="cell col-full" data-col="0" contenteditable="true" spellcheck="false">Заголовок</div>
+    </div>
+  </template>
+
+  <template data-tpl="accent" data-name="Акцент">
+    <div class="row-group accent">
+      <div class="cell col-left" data-col="0" contenteditable="true" spellcheck="false"><b>!</b> Важно</div>
+      <div class="cell col-right" data-col="1" contenteditable="true" spellcheck="false"></div>
+    </div>
+  </template>
+
+  <template data-tpl="gridcard" data-name="Карточка (Grid)">
+    <div class="row-group gridcard">
+      <div class="cell grid-cell col-left" data-col="0">
+        <div class="sub-el el-title" data-field="title" contenteditable="true" spellcheck="false">Задача</div>
+        <div class="sub-el el-badge" data-field="badge" contenteditable="true" spellcheck="false">В работе</div>
+        <div class="sub-el el-desc" data-field="desc" contenteditable="true" spellcheck="false">Краткое описание</div>
+      </div>
+      <div class="cell grid-cell col-right" data-col="1">
+        <div class="sub-el el-title" data-field="title" contenteditable="true" spellcheck="false">Детали</div>
+        <div class="sub-el el-badge" data-field="badge" contenteditable="true" spellcheck="false">100%</div>
+        <div class="sub-el el-desc" data-field="desc" contenteditable="true" spellcheck="false">Примечание</div>
+      </div>
+    </div>
+  </template>
+
+  <template data-tpl="darkblock" data-name="Блок (Темный)">
+    <div class="row-group darkblock">
+      <div class="cell element" data-col="0">
+        <div class="sub-el content" data-field="text" contenteditable="true" spellcheck="false">Ключ</div>
+      </div>
+      <div class="cell element" data-col="1">
+        <div class="sub-el content__1" data-field="text" contenteditable="true" spellcheck="false">Значение</div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Нижняя панель из 2 кнопок -->
+  <div class="bottom-bar" id="bottom-bar">
+    <button type="button" class="btn del-btn" id="btn-del">− Удалить</button>
+    <button type="button" class="btn add-btn" id="btn-add">+ Строка</button>
+  </div>
+
+  <!-- Меню по длительному нажатию на кнопку "+" -->
+  <div class="overlay" id="overlay"></div>
+  <div class="menu" id="tpl-menu">
+    <div class="menu-section" id="tpl-section">
+      <div class="menu-title">Шаблон для новых строк</div>
+      <div id="tpl-list"></div>
+    </div>
+
+    <div class="menu-section" id="convert-section">
+      <div class="menu-title">Изменить формат активной строки</div>
+      <div id="convert-list"></div>
+    </div>
+
+    <!-- Разделы подключаемых модулей (Темы, Режимы и т.д.) -->
+    <div id="module-sections"></div>
+
+    <!-- История действий -->
+    <div class="menu-section history-row" id="history-section">
+      <div class="option undo-option" id="btn-undo">↩ Отменить</div>
+      <div class="option undo-option" id="btn-redo">↪ Вернуть</div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- ПОДКЛЮЧАЕМЫЕ JS-МОДУЛИ                                   -->
+  <!-- ========================================================= -->
+  <!-- Ядро и опциональные плагины (можно комментировать) -->
+  <script src="store182.js"></script>
+  <script src="themes182.js"></script>
+  <script src="modes182.js"></script>
+
+  <!-- Разделённые модули интерфейса -->
+  <script src="templates182.js"></script>
+  <script src="renderer182.js"></script>
+  <script src="menu182.js"></script>
+  <script src="app182.js"></script>
+</body>
+</html>
