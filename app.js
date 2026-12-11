@@ -1,13 +1,11 @@
 // Точка входа: инициализация и координация всех модулей приложения
 document.addEventListener('DOMContentLoaded', () => {
-  // Ссылки на базовые элементы DOM
   const grid = document.getElementById('grid');
   const titleEl = document.getElementById('doc-title');
   const statusEl = document.getElementById('save-status');
   const modeBadge = document.getElementById('mode-badge');
   const btnDel = document.getElementById('btn-del');
 
-  // Подключение опциональных и обязательных модулей
   const ModModes = window.SheetModules.modes || null;
   const ModThemes = window.SheetModules.themes || null;
   const ModTemplates = window.SheetModules.templates;
@@ -16,7 +14,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   ModTemplates.init();
 
-  // Инициализация состояния документа и выделения
   let state = SheetStore.load();
   let activeIndex = null;
   let activeCol = null;
@@ -24,11 +21,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   titleEl.textContent = state.title;
 
-  // Вспомогательные функции сохранения и записи в историю
-  const triggerSave = () => SheetStore.save(titleEl.textContent, msg => { statusEl.textContent = msg; });
+  const setStatus = msg => { statusEl.textContent = msg; };
+  const triggerSave = () => SheetStore.save(titleEl.textContent, setStatus);
   const recordHistory = () => SheetStore.pushHistory(titleEl.textContent, activeIndex, activeCol);
 
-  // Установка активной строки и ячейки с подсветкой
   function setActive(index, col = null) {
     activeIndex = index;
     activeCol = col;
@@ -37,7 +33,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Синхронизация состояния кнопок и заголовка с текущим режимом доступа
   function syncPermissionsUI() {
     const canStruct = ModModes ? ModModes.canModifyStructure() : true;
     const canTitle = ModModes ? ModModes.canEditTitle() : true;
@@ -47,24 +42,23 @@ document.addEventListener('DOMContentLoaded', () => {
     if (modeBadge && ModModes) modeBadge.textContent = ModModes.getBadge();
   }
 
-  // Полное обновление интерфейса таблицы
   function refresh() {
+    if (document.activeElement) document.activeElement.blur();
     syncPermissionsUI();
     ModRenderer.renderGrid(grid, state.rows, activeIndex, {
       onSelect: setActive,
       onBeforeChange: recordHistory,
-      onChange: triggerSave
+      onChange: triggerSave,
+      onNotify: setStatus
     });
   }
 
-  // Единый API для взаимодействия меню и плагинов с ядром приложения
   const appApi = {
     getContext: () => ({ rows: state.rows, activeIndex, activeCol }),
     refresh,
     save: triggerSave,
     recordHistory,
 
-    // Добавление новой строки без вызова экранной клавиатуры
     addRow() {
       if (ModModes && !ModModes.canModifyStructure()) return;
       if (document.activeElement) document.activeElement.blur();
@@ -76,7 +70,6 @@ document.addEventListener('DOMContentLoaded', () => {
       triggerSave();
     },
 
-    // Удаление выделенной или нижней строки без вызова клавиатуры
     deleteRow() {
       if (ModModes && !ModModes.canModifyStructure()) return;
       if (!state.rows.length) return;
@@ -87,7 +80,6 @@ document.addEventListener('DOMContentLoaded', () => {
       triggerSave();
     },
 
-    // Смена шаблона для текущей выделенной строки
     convertActiveRow(newTplId) {
       if (activeIndex === null || !state.rows[activeIndex]) return;
       if (state.rows[activeIndex].tpl === newTplId) return;
@@ -98,7 +90,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     },
 
-    // Отмена последнего действия (Undo)
     undo() {
       const res = SheetStore.undo(titleEl.textContent, activeIndex, activeCol);
       if (!res) return;
@@ -110,7 +101,6 @@ document.addEventListener('DOMContentLoaded', () => {
       triggerSave();
     },
 
-    // Возврат отменённого действия (Redo)
     redo() {
       const res = SheetStore.redo(titleEl.textContent, activeIndex, activeCol);
       if (!res) return;
@@ -122,7 +112,6 @@ document.addEventListener('DOMContentLoaded', () => {
       triggerSave();
     },
 
-    // Загрузка актуальной версии таблицы из файла data.json на сервере
     syncFromServer() {
       statusEl.textContent = 'Загрузка...';
       SheetStore.loadFromServer().then(serverState => {
@@ -137,7 +126,6 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     },
 
-    // Локальное скачивание резервной копии в формате JSON
     exportJson() {
       state.title = titleEl.textContent;
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -149,18 +137,15 @@ document.addEventListener('DOMContentLoaded', () => {
       URL.revokeObjectURL(url);
     },
 
-    // Запрос к серверу на генерацию и скачивание статического HTML без JS
     exportStaticHtml() {
       const theme = ModThemes ? ModThemes.getTheme() : 'light';
       window.location.href = `/api/export-html?theme=${encodeURIComponent(theme)}`;
     }
   };
 
-  // Инициализация меню и глобальных обработчиков событий
   ModMenu.init(appApi);
   btnDel.addEventListener('click', () => appApi.deleteRow());
 
-  // Обработка ввода и вставки чистого текста в заголовок документа
   titleEl.addEventListener('paste', ModRenderer.handlePlainPaste);
   titleEl.addEventListener('focus', () => { titleChangedSinceFocus = false; });
   titleEl.addEventListener('input', () => {
@@ -171,14 +156,12 @@ document.addEventListener('DOMContentLoaded', () => {
     triggerSave();
   });
 
-  // Снятие выделения при нажатии за пределами таблицы и панелей
   document.addEventListener('pointerdown', e => {
     if (!e.target.closest('.grid-table') && !e.target.closest('.bottom-bar') && !e.target.closest('.menu')) {
       setActive(null, null);
     }
   });
 
-  // Первичный рендер из кэша и синхронизация с файлом на диске
   refresh();
   appApi.syncFromServer();
 });
