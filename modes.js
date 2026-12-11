@@ -6,14 +6,20 @@ window.SheetModules.modes = (() => {
     { id: 'read', name: '👁 Чтение', badge: 'Чтение' },
     { id: 'edit', name: '✏ Редакт.', badge: '' },
     { id: 'paste', name: '📋 Вставка', badge: 'Вставка' },
+    /*
+    // Чтобы вернуть режимы Админ и Ограниченный — раскомментируйте эти строки:
     { id: 'admin', name: '🛡 Админ', badge: 'Админ' },
     { id: 'restricted', name: '🔐 Огранич.', badge: 'Огранич.' }
+    */
   ];
 
+  // По умолчанию активен режим чтения; если сохранён отключённый режим — сброс на 'read'
   let currentMode = 'read';
   try {
     const saved = localStorage.getItem(MODE_KEY);
-    if (saved) currentMode = saved;
+    if (saved && MODES.some(m => m.id === saved)) {
+      currentMode = saved;
+    }
   } catch (e) {}
 
   function setMode(id, app) {
@@ -44,7 +50,7 @@ window.SheetModules.modes = (() => {
 
   function canEditCell(rows, rowIndex, colIndex) {
     if (currentMode === 'read' || currentMode === 'paste') return false;
-    if (currentMode === 'admin') return true;
+    // if (currentMode === 'admin') return true;
     return !isCellLocked(rows, rowIndex, colIndex);
   }
 
@@ -54,13 +60,15 @@ window.SheetModules.modes = (() => {
   }
 
   function canEditTitle() {
-    return currentMode === 'edit' || currentMode === 'admin';
+    return currentMode === 'edit'; // || currentMode === 'admin';
   }
 
   function canModifyStructure() {
-    return currentMode === 'edit' || currentMode === 'admin' || currentMode === 'paste';
+    return currentMode === 'edit' || currentMode === 'paste'; // || currentMode === 'admin';
   }
 
+  /*
+  // Функция блокировки разделов, строк и ячеек (для режима Админ)
   function toggleLock(targetType, rows, rowIndex, colIndex) {
     const row = rows[rowIndex];
     if (!row) return;
@@ -79,11 +87,12 @@ window.SheetModules.modes = (() => {
       row.lockedCols[colIndex] = !row.lockedCols[colIndex];
     }
   }
+  */
 
   function renderMenu(container, closeMenu, app) {
     const section = document.createElement('div');
     section.className = 'menu-section';
-    section.innerHTML = `<div class="menu-title">Режим доступа</div><div class="option-grid"></div>`;
+    section.innerHTML = `<div class="option-grid grid-3"></div>`;
     const grid = section.querySelector('.option-grid');
 
     MODES.forEach(m => {
@@ -99,11 +108,12 @@ window.SheetModules.modes = (() => {
 
     container.appendChild(section);
 
+    /*
+    // Панель блокировки элементов (доступна только при включённом режиме Админ)
     const { rows, activeIndex, activeCol } = app.getContext();
     if (currentMode === 'admin' && activeIndex !== null && rows[activeIndex]) {
       const adminSec = document.createElement('div');
       adminSec.className = 'menu-section';
-      adminSec.innerHTML = `<div class="menu-title">🛡 Права доступа (для огранич. режима)</div>`;
 
       const row = rows[activeIndex];
       const hasHeaderAbove = rows.slice(0, activeIndex + 1).some(r => r.tpl === 'header');
@@ -154,6 +164,7 @@ window.SheetModules.modes = (() => {
 
       container.appendChild(adminSec);
     }
+    */
   }
 
   function getBadge() {

@@ -253,6 +253,16 @@ body {
   font-size: 13px;
 }
 
+/* Размещение 3 пунктов ровно в одну строку без нижней границы */
+.option-grid.grid-3 .option {
+  flex: 1 1 33.333%;
+  border-bottom: none;
+}
+
+.option-grid.grid-3 .option:last-child {
+  border-right: none;
+}
+
 .option-grid.grid-2x2 .option {
   flex: 1 1 50%;
 }

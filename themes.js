@@ -30,7 +30,7 @@ window.SheetModules.themes = (() => {
   function renderMenu(container, closeMenu) {
     const section = document.createElement('div');
     section.className = 'menu-section';
-    section.innerHTML = `<div class="menu-title">Тема оформления</div><div class="option-grid"></div>`;
+    section.innerHTML = `<div class="option-grid"></div>`;
     const grid = section.querySelector('.option-grid');
 
     THEMES.forEach(t => {

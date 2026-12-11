@@ -71,13 +71,13 @@
 
   <div class="grid-table" id="grid"></div>
 
-  <template data-tpl="header" data-name="Заголовок">
+  <template data-tpl="header" data-name="TITLE">
     <div class="row-group header">
       <div class="cell col-full" data-col="0" contenteditable="true" spellcheck="false"></div>
     </div>
   </template>
 
-  <template data-tpl="darkblock" data-name="Блок (Темный)">
+  <template data-tpl="darkblock" data-name="BLOCK">
     <div class="row-group darkblock">
       <div class="cell element" data-col="0">
         <div class="sub-el content" data-field="text" contenteditable="true" spellcheck="false"></div>
@@ -88,7 +88,7 @@
     </div>
   </template>
 
-  <template data-tpl="darkblock-flat" data-name="Темный (без рамки)">
+  <template data-tpl="darkblock-flat" data-name="block">
     <div class="row-group darkblock darkblock-flat">
       <div class="cell element" data-col="0">
         <div class="sub-el content" data-field="text" contenteditable="true" spellcheck="false"></div>
@@ -101,34 +101,32 @@
 
   <div class="bottom-bar" id="bottom-bar">
     <button type="button" class="btn del-btn" id="btn-del">− Удалить</button>
-    <button type="button" class="btn add-btn" id="btn-add">+ Заголовок</button>
+    <button type="button" class="btn add-btn" id="btn-add">+ TITLE</button>
   </div>
 
   <!-- Главное всплывающее меню -->
   <div class="overlay" id="overlay"></div>
   <div class="menu" id="tpl-menu">
     <div class="menu-section" id="insert-pos-section">
-      <div class="menu-title">Вставить относительно активной строки</div>
       <div class="history-row">
         <div class="option undo-option" id="btn-add-above">⬆ Над строкой</div>
         <div class="option undo-option" id="btn-add-below">⬇ Под строкой</div>
       </div>
     </div>
 
+    <!-- Первая строка: выбор шаблона для новых строк -->
     <div class="menu-section" id="tpl-section">
-      <div class="menu-title">Шаблон для новых строк</div>
-      <div id="tpl-list"></div>
+      <div class="option-grid grid-3" id="tpl-list"></div>
     </div>
 
+    <!-- Вторая строка: изменение формата активной строки -->
     <div class="menu-section" id="convert-section">
-      <div class="menu-title">Изменить формат активной строки</div>
-      <div id="convert-list"></div>
+      <div class="option-grid grid-3" id="convert-list"></div>
     </div>
 
     <div id="module-sections"></div>
 
     <div class="menu-section" id="file-section">
-      <div class="menu-title">Файлы и экспорт</div>
       <div class="option-grid grid-2x2">
         <div class="option" id="btn-docs-manager">📚 Таблицы и копии</div>
         <div class="option" id="btn-save">💾 Сохранить</div>
@@ -165,7 +163,7 @@
   <!-- Подключение всех модулей -->
   <script src="store.js"></script>
   <script src="docs.js"></script>
-  <script src="themes.js"></script>
+  <!-- <script src="themes.js"></script> -->
   <script src="modes.js"></script>
   <script src="templates.js"></script>
   <script src="clipboard.js"></script>
