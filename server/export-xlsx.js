@@ -1,7 +1,6 @@
 const fs = require('fs');
 const zlib = require('zlib');
 
-// Таблица контрольных сумм CRC32 для ZIP-архивации
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -20,7 +19,6 @@ function crc32(buf) {
   return (crc ^ 0xFFFFFFFF) >>> 0;
 }
 
-// Упаковка XML-файлов в стандартный ZIP-контейнер (.xlsx)
 function createZipBuffer(files) {
   const localParts = [];
   const centralParts = [];
@@ -71,7 +69,6 @@ function createZipBuffer(files) {
   return Buffer.concat([...localParts, centralDir, eocd]);
 }
 
-// Очистка HTML-тегов из ячейки и экранирование символов для XML
 function cleanCellXml(val) {
   let str = '';
   if (val !== undefined && val !== null) {
@@ -94,7 +91,6 @@ function cleanCellXml(val) {
     .replace(/>/g, '&gt;');
 }
 
-// Генерация бинарного буфера Excel (.xlsx) из файла базы данных
 function buildXlsxBuffer(dataFile) {
   const rawData = fs.existsSync(dataFile)
     ? JSON.parse(fs.readFileSync(dataFile, 'utf8'))
@@ -104,7 +100,6 @@ function buildXlsxBuffer(dataFile) {
   const mergeCellsXml = [];
   let rowNum = 1;
 
-  // Строка 1: Заголовок документа (объединение A1:B1)
   const docTitleXml = cleanCellXml(rawData.title || 'Таблица');
   sheetRowsXml.push(
     `<row r="${rowNum}" ht="26" customHeight="1">` +
@@ -115,7 +110,6 @@ function buildXlsxBuffer(dataFile) {
   mergeCellsXml.push(`<mergeCell ref="A${rowNum}:B${rowNum}"/>`);
   rowNum++;
 
-  // Строки таблицы
   (rawData.rows || []).forEach(row => {
     const isHeader = row.tpl === 'header';
     const c0 = cleanCellXml(row.cols ? row.cols[0] : '');

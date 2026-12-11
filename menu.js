@@ -4,7 +4,6 @@ window.SheetModules = window.SheetModules || {};
 window.SheetModules.menu = (() => {
   let dom = {};
 
-  // Инициализация элементов меню и привязка обработчиков
   function init(appApi) {
     dom = {
       btnAdd: document.getElementById('btn-add'),
@@ -20,7 +19,8 @@ window.SheetModules.menu = (() => {
       btnRedo: document.getElementById('btn-redo'),
       btnSync: document.getElementById('btn-sync'),
       btnExport: document.getElementById('btn-export'),
-      btnExportHtml: document.getElementById('btn-export-html')
+      btnExportHtml: document.getElementById('btn-export-html'),
+      btnExportXlsx: document.getElementById('btn-export-xlsx')
     };
 
     const ModTemplates = window.SheetModules.templates;
@@ -98,12 +98,18 @@ window.SheetModules.menu = (() => {
       });
     }
 
+    if (dom.btnExportXlsx) {
+      dom.btnExportXlsx.addEventListener('click', () => {
+        appApi.exportXlsx();
+        close();
+      });
+    }
+
     dom.btnUndo.addEventListener('click', () => { appApi.undo(); close(); });
     dom.btnRedo.addEventListener('click', () => { appApi.redo(); close(); });
     dom.overlay.addEventListener('click', close);
   }
 
-  // Открытие меню и актуализация видимости разделов под текущий режим
   function open(appApi) {
     if (document.activeElement) document.activeElement.blur();
 
@@ -115,13 +121,11 @@ window.SheetModules.menu = (() => {
     const canStruct = ModModes ? ModModes.canModifyStructure() : true;
     const currentTpl = ModTemplates.getCurrentId();
 
-    // Настройка раздела выбора шаблона
     dom.tplSection.style.display = canStruct ? 'block' : 'none';
     dom.tplList.querySelectorAll('.option').forEach(el => {
       el.classList.toggle('selected', el.dataset.tplId === currentTpl);
     });
 
-    // Настройка раздела смены формата активной строки
     const hasActive = activeIndex !== null && Boolean(rows[activeIndex]);
     dom.convertSection.style.display = (canStruct && hasActive) ? 'block' : 'none';
     if (hasActive) {
@@ -131,12 +135,10 @@ window.SheetModules.menu = (() => {
       });
     }
 
-    // Отрисовка разделов подключаемых модулей (Темы, Режимы)
     dom.moduleSections.innerHTML = '';
     if (ModThemes) ModThemes.renderMenu(dom.moduleSections, close, appApi);
     if (ModModes) ModModes.renderMenu(dom.moduleSections, close, appApi);
 
-    // Обновление состояния кнопок истории Undo / Redo
     const isReadOnly = ModModes && ModModes.getMode() === 'read';
     dom.historySection.style.display = isReadOnly ? 'none' : 'flex';
     dom.btnUndo.classList.toggle('disabled', !SheetStore.canUndo());
@@ -146,7 +148,6 @@ window.SheetModules.menu = (() => {
     dom.tplMenu.style.display = 'block';
   }
 
-  // Скрытие всплывающего меню
   function close() {
     dom.overlay.style.display = 'none';
     dom.tplMenu.style.display = 'none';

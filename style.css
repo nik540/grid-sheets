@@ -115,7 +115,6 @@ body {
   word-break: break-word;
   white-space: pre-wrap;
   position: relative;
-  
 }
 
 /* Стили вложенных редактируемых полей внутри Grid-ячеек */
@@ -262,6 +261,11 @@ body {
   border-bottom: 1px solid var(--border-color);
   padding: 11px 8px;
   font-size: 13px;
+}
+
+/* Сетка 2x2 для блока экспорта и файлов */
+.option-grid.grid-2x2 .option {
+  flex: 1 1 50%;
 }
 
 .option {

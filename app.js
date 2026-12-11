@@ -140,6 +140,10 @@ document.addEventListener('DOMContentLoaded', () => {
     exportStaticHtml() {
       const theme = ModThemes ? ModThemes.getTheme() : 'light';
       window.location.href = `/api/export-html?theme=${encodeURIComponent(theme)}`;
+    },
+
+    exportXlsx() {
+      window.location.href = '/api/export-xlsx';
     }
   };
 
