@@ -2,7 +2,7 @@ window.SheetModules = window.SheetModules || {};
 
 // Модуль режимов работы и разграничения прав доступа к ячейкам
 window.SheetModules.modes = (() => {
-  const MODE_KEY = 'grid_sheet_mode';
+  const MODE_KEY = 'grid_sheet_mode_v2';
   const MODES = [
     { id: 'read', name: '👁 Чтение', badge: 'Чтение' },
     { id: 'edit', name: '✏ Редакт.', badge: '' },
@@ -11,8 +11,8 @@ window.SheetModules.modes = (() => {
     { id: 'restricted', name: '🔐 Огранич.', badge: 'Огранич.' }
   ];
 
-  // Восстановление активного режима из памяти
-  let currentMode = 'edit';
+  // По умолчанию активен режим чтения
+  let currentMode = 'read';
   try {
     const saved = localStorage.getItem(MODE_KEY);
     if (saved) currentMode = saved;
@@ -47,7 +47,7 @@ window.SheetModules.modes = (() => {
     return false;
   }
 
-  // Определение права на ввод с клавиатуры (в режиме вставки клавиатура отключена)
+  // Определение права на ввод с клавиатуры (в режиме вставки и чтения клавиатура отключена)
   function canEditCell(rows, rowIndex, colIndex) {
     if (currentMode === 'read' || currentMode === 'paste') return false;
     if (currentMode === 'admin') return true;
@@ -60,7 +60,7 @@ window.SheetModules.modes = (() => {
     return !isCellLocked(rows, rowIndex, colIndex);
   }
 
-  // Права на изменение заголовка документа и добавление/удаление строк
+  // Права на изменение заголовка документа и структуру строк
   function canEditTitle() {
     return currentMode === 'edit' || currentMode === 'admin';
   }

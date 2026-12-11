@@ -1,8 +1,10 @@
 window.SheetModules = window.SheetModules || {};
 
+// Модуль всплывающего меню (вызывается длительным нажатием на кнопку "+")
 window.SheetModules.menu = (() => {
   let dom = {};
 
+  // Инициализация элементов меню и привязка обработчиков
   function init(appApi) {
     dom = {
       btnAdd: document.getElementById('btn-add'),
@@ -23,6 +25,13 @@ window.SheetModules.menu = (() => {
 
     const ModTemplates = window.SheetModules.templates;
 
+    // Установка стартовой подписи кнопки по первому шаблону
+    const initialTpl = ModTemplates.getTemplate(ModTemplates.getCurrentId());
+    if (initialTpl && dom.btnAdd) {
+      dom.btnAdd.textContent = `+ ${initialTpl.name}`;
+    }
+
+    // Заполнение списков выбора шаблона и смены формата строки
     ModTemplates.getAll().forEach(t => {
       const addOpt = document.createElement('div');
       addOpt.className = 'option';
@@ -46,6 +55,7 @@ window.SheetModules.menu = (() => {
       dom.convertList.appendChild(convOpt);
     });
 
+    // Обработка короткого тапа (добавить строку) и удержания (меню)
     let holdTimer = null;
     let longPressed = false;
 
@@ -66,6 +76,7 @@ window.SheetModules.menu = (() => {
     dom.btnAdd.addEventListener('pointercancel', () => clearTimeout(holdTimer));
     dom.btnAdd.addEventListener('contextmenu', e => e.preventDefault());
 
+    // Привязка кнопок синхронизации, экспорта и истории
     if (dom.btnSync) {
       dom.btnSync.addEventListener('click', () => {
         appApi.syncFromServer();
@@ -92,6 +103,7 @@ window.SheetModules.menu = (() => {
     dom.overlay.addEventListener('click', close);
   }
 
+  // Открытие меню и актуализация видимости разделов под текущий режим
   function open(appApi) {
     if (document.activeElement) document.activeElement.blur();
 
@@ -103,11 +115,13 @@ window.SheetModules.menu = (() => {
     const canStruct = ModModes ? ModModes.canModifyStructure() : true;
     const currentTpl = ModTemplates.getCurrentId();
 
+    // Настройка раздела выбора шаблона
     dom.tplSection.style.display = canStruct ? 'block' : 'none';
     dom.tplList.querySelectorAll('.option').forEach(el => {
       el.classList.toggle('selected', el.dataset.tplId === currentTpl);
     });
 
+    // Настройка раздела смены формата активной строки
     const hasActive = activeIndex !== null && Boolean(rows[activeIndex]);
     dom.convertSection.style.display = (canStruct && hasActive) ? 'block' : 'none';
     if (hasActive) {
@@ -117,10 +131,12 @@ window.SheetModules.menu = (() => {
       });
     }
 
+    // Отрисовка разделов подключаемых модулей (Темы, Режимы)
     dom.moduleSections.innerHTML = '';
     if (ModThemes) ModThemes.renderMenu(dom.moduleSections, close, appApi);
     if (ModModes) ModModes.renderMenu(dom.moduleSections, close, appApi);
 
+    // Обновление состояния кнопок истории Undo / Redo
     const isReadOnly = ModModes && ModModes.getMode() === 'read';
     dom.historySection.style.display = isReadOnly ? 'none' : 'flex';
     dom.btnUndo.classList.toggle('disabled', !SheetStore.canUndo());
@@ -130,6 +146,7 @@ window.SheetModules.menu = (() => {
     dom.tplMenu.style.display = 'block';
   }
 
+  // Скрытие всплывающего меню
   function close() {
     dom.overlay.style.display = 'none';
     dom.tplMenu.style.display = 'none';

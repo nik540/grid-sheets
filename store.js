@@ -3,21 +3,19 @@ window.SheetModules = window.SheetModules || {};
 
 // Модуль управления состоянием, автосохранением и историей (Undo/Redo)
 const SheetStore = (() => {
-  const STORAGE_KEY = 'grid_sheet_modular_v2';
+  const STORAGE_KEY = 'grid_sheet_modular_v3';
 
   let history = [];
   let redoStack = [];
   let saveTimer = null;
 
-  // Начальная структура документа по умолчанию с актуальными шаблонами
+  // Начальная структура документа по умолчанию с оставшимися шаблонами
   let state = {
     title: 'Новая таблица',
     rows: [
       { id: 'r1', tpl: 'header', cols: ['Основной раздел'], locked: false },
-      { id: 'r2', tpl: 'darkblock', cols: [{ text: 'Тёмный блок' }, { text: 'С верхней рамкой' }], locked: false, lockedCols: {} },
-      { id: 'r3', tpl: 'darkblock-flat', cols: [{ text: 'Продолжение' }, { text: 'Без верхней рамки' }], locked: false, lockedCols: {} },
-      { id: 'r4', tpl: 'lightblock', cols: [{ text: 'Светлый блок' }, { text: 'С верхней рамкой' }], locked: false, lockedCols: {} },
-      { id: 'r5', tpl: 'lightblock-flat', cols: [{ text: 'Продолжение' }, { text: 'Без верхней рамки' }], locked: false, lockedCols: {} }
+      { id: 'r2', tpl: 'darkblock', cols: [{ text: '' }, { text: '' }], locked: false, lockedCols: {} },
+      { id: 'r3', tpl: 'darkblock-flat', cols: [{ text: '' }, { text: '' }], locked: false, lockedCols: {} }
     ]
   };
 
@@ -72,13 +70,11 @@ const SheetStore = (() => {
       const payload = JSON.stringify(state);
       let localOk = false;
 
-      // Сохранение в локальный кэш браузера
       try {
         localStorage.setItem(STORAGE_KEY, payload);
         localOk = true;
       } catch (e) {}
 
-      // Отправка данных на сервер для записи в data.json
       try {
         const res = await fetch('/api/save', {
           method: 'POST',
@@ -125,7 +121,6 @@ const SheetStore = (() => {
     return next;
   }
 
-  // Публичный интерфейс модуля хранилища
   return {
     uid,
     getState: () => state,
