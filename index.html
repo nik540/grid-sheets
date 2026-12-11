@@ -9,18 +9,19 @@
 
   <!-- Стили пользовательских шаблонов строк и отдельных ячеек -->
   <style id="template-styles">
-    /* Шаблон 2: Заголовок-разделитель (текст строго посередине) */
+    /* Шаблон 1: Заголовок-разделитель (текст строго посередине + border-top) */
     .header .col-full {
       grid-column: 1 / 3;
       background-color: rgba(94, 83, 115, 1);
       color: #ffffff;
       font-weight: 600;
       font-size: 16px;
+      border-top: 1px dashed #ece89d;
       border-right: none;
       text-align: center;
     }
 
-    /* Шаблон 3: Тёмный блок с верхней пунктирной границей и центром в 1-й ячейке */
+    /* Шаблон 2: Тёмный блок с верхней пунктирной границей и центром в 1-й ячейке */
     .darkblock {
       grid-column: 1 / 3;
       background-color: rgba(94, 83, 115, 1);
@@ -46,7 +47,7 @@
     .darkblock .content { color: #ffffff; font-weight: 700; display: inline-block; max-width: 100%; }
     .darkblock .content__1 { color: #4AF6BB; font-weight: 700; display: inline-block; max-width: 100%; }
 
-    /* Шаблон 4: Тёмный блок без border-top (свой padding, font-weight: 500 и инверсия цветов) */
+    /* Шаблон 3: Тёмный блок без border-top (свой padding, font-weight: 500 и инверсия цветов) */
     .darkblock-flat {
       border-top: none;
     }
