@@ -20,6 +20,8 @@ window.SheetModules.menu = (() => {
       btnUndo: document.getElementById('btn-undo'),
       btnRedo: document.getElementById('btn-redo'),
       btnSync: document.getElementById('btn-sync'),
+      btnImport: document.getElementById('btn-import'),
+      fileImportInput: document.getElementById('file-import-input'),
       btnExport: document.getElementById('btn-export'),
       btnExportHtml: document.getElementById('btn-export-html'),
       btnExportXlsx: document.getElementById('btn-export-xlsx')
@@ -93,6 +95,19 @@ window.SheetModules.menu = (() => {
       dom.btnSync.addEventListener('click', () => {
         appApi.syncFromServer();
         close();
+      });
+    }
+
+    if (dom.btnImport && dom.fileImportInput) {
+      dom.btnImport.addEventListener('click', () => {
+        dom.fileImportInput.value = '';
+        dom.fileImportInput.click();
+        close();
+      });
+
+      dom.fileImportInput.addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (file) appApi.importFile(file);
       });
     }
 

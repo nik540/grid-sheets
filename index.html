@@ -133,10 +133,12 @@
       <div class="menu-title">Файл и экспорт</div>
       <div class="option-grid grid-2x2">
         <div class="option" id="btn-sync">🔄 Синхр.</div>
+        <div class="option" id="btn-import">📂 Импорт</div>
         <div class="option" id="btn-export">⬇ JSON</div>
         <div class="option" id="btn-export-html">📄 HTML</div>
-        <div class="option" id="btn-export-xlsx">📊 Excel (.xlsx)</div>
+        <div class="option" id="btn-export-xlsx" style="flex: 1 1 100%; border-right: none;">📊 Скачать Excel (.xlsx)</div>
       </div>
+      <input type="file" id="file-import-input" accept=".xlsx,.json" style="display: none;">
     </div>
 
     <div class="menu-section history-row" id="history-section">

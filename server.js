@@ -6,6 +6,7 @@ const os = require('os');
 const storage = require('./server/storage');
 const { buildStaticHtml } = require('./server/export-html');
 const { buildXlsxBuffer } = require('./server/export-xlsx');
+const { parseXlsxBuffer } = require('./server/import-xlsx');
 
 const PORT = 3000;
 const HOST = '0.0.0.0';
@@ -122,6 +123,34 @@ const server = http.createServer((req, res) => {
     } catch (e) {
       sendJson(res, 500, { error: 'export_xlsx_failed', details: e.message });
     }
+    return;
+  }
+
+  // Импорт и конвертация файла .xlsx в JSON-схему таблицы
+  if (req.method === 'POST' && cleanUrl === '/api/import-xlsx') {
+    const chunks = [];
+    let size = 0;
+
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > 15 * 1024 * 1024) {
+        res.writeHead(413);
+        res.end('File Too Large');
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on('end', () => {
+      try {
+        const fileBuf = Buffer.concat(chunks);
+        const importedData = parseXlsxBuffer(fileBuf);
+        sendJson(res, 200, importedData);
+      } catch (e) {
+        sendJson(res, 400, { error: 'import_xlsx_failed', details: e.message });
+      }
+    });
     return;
   }
 

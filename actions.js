@@ -45,6 +45,21 @@ window.SheetModules.actions = (() => {
       });
     }
 
+    function applyImportedData(newData) {
+      recordHistory();
+      newData.rows.forEach(r => {
+        if (!r.id) r.id = SheetStore.uid();
+        if (!r.lockedCols) r.lockedCols = {};
+      });
+      state.title = newData.title || state.title;
+      state.rows = newData.rows;
+      activeIndex = null;
+      activeCol = null;
+      dom.titleEl.textContent = state.title;
+      refresh();
+      triggerSave();
+    }
+
     return {
       getContext: () => ({ rows: state.rows, activeIndex, activeCol }),
       setActive,
@@ -111,6 +126,10 @@ window.SheetModules.actions = (() => {
           dom.titleEl.textContent = state.title;
           refresh();
         }, setStatus);
+      },
+
+      importFile(file) {
+        ModExporter.importFile(file, applyImportedData, setStatus);
       },
 
       exportJson() {
