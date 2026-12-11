@@ -25,6 +25,20 @@ function getDocBackupDir(id) {
   return path.join(backupsDir, sanitizeId(id));
 }
 
+// Подбор уникального ID на основе заголовка (если имя занято, добавит _2, _3...)
+function getUniqueId(desiredTitle, currentSafeId) {
+  const baseId = sanitizeId(desiredTitle);
+  if (baseId === currentSafeId) return currentSafeId;
+
+  let candidate = baseId;
+  let counter = 1;
+  while (candidate !== currentSafeId && fs.existsSync(getSheetPath(candidate))) {
+    counter++;
+    candidate = `${baseId}_${counter}`;
+  }
+  return candidate;
+}
+
 // Инициализация папок и миграция старого data.json
 function init(baseDir) {
   rootDir = baseDir;
@@ -34,7 +48,6 @@ function init(baseDir) {
   if (!fs.existsSync(sheetsDir)) fs.mkdirSync(sheetsDir, { recursive: true });
   if (!fs.existsSync(backupsDir)) fs.mkdirSync(backupsDir, { recursive: true });
 
-  // Перенос старого data.json в папку sheets/ при первом запуске
   const legacyFile = path.join(rootDir, 'data.json');
   const migratedFile = getSheetPath('data');
   if (fs.existsSync(legacyFile) && !fs.existsSync(migratedFile)) {
@@ -43,7 +56,6 @@ function init(baseDir) {
     } catch (e) {}
   }
 
-  // Если таблиц вообще нет — создаём стартовый документ
   const existing = fs.readdirSync(sheetsDir).filter(f => f.endsWith('.json'));
   if (existing.length === 0) {
     const initialDoc = {
@@ -83,18 +95,13 @@ function loadRaw(docId, callback) {
 
 // Создание новой таблицы с уникальным ID
 function createDoc(title, initialData) {
-  const baseId = sanitizeId(title || 'table');
-  let id = baseId;
-  let counter = 1;
-  while (fs.existsSync(getSheetPath(id))) {
-    counter++;
-    id = `${baseId}_${counter}`;
-  }
+  const cleanTitle = (title || 'Новая таблица').trim();
+  const id = getUniqueId(cleanTitle, null);
 
   const doc = initialData && Array.isArray(initialData.rows)
     ? initialData
     : {
-        title: (title || 'Новая таблица').trim(),
+        title: cleanTitle,
         rows: [
           { id: 'r1', tpl: 'header', cols: ['Раздел 1'], locked: false },
           { id: 'r2', tpl: 'darkblock', cols: [{ text: '' }, { text: '' }], locked: false, lockedCols: {} }
@@ -137,19 +144,41 @@ function createBackupSnapshot(safeId, sourcePath) {
   } catch (e) {}
 }
 
-// Атомарная запись таблицы с сохранением резервной копии
-function saveAtomically(docId, jsonString, callback) {
-  const safeId = sanitizeId(docId);
-  const filePath = getSheetPath(safeId);
-  const tempPath = `${filePath}.tmp`;
+// Атомарная запись таблицы с автоматическим переименованием ID и папки бэкапов при смене заголовка
+function saveAtomically(docId, parsedObj, jsonString, callback) {
+  const oldSafeId = sanitizeId(docId);
+  const newTitle = parsedObj && parsedObj.title ? String(parsedObj.title).trim() : '';
+  const targetSafeId = newTitle ? getUniqueId(newTitle, oldSafeId) : oldSafeId;
 
-  if (fs.existsSync(filePath)) {
-    createBackupSnapshot(safeId, filePath);
+  const oldFilePath = getSheetPath(oldSafeId);
+  const targetFilePath = getSheetPath(targetSafeId);
+  const tempPath = `${targetFilePath}.tmp`;
+
+  // Если заголовок изменился — переименовываем старый файл и папку его резервных копий
+  if (targetSafeId !== oldSafeId) {
+    try {
+      if (fs.existsSync(oldFilePath)) {
+        fs.renameSync(oldFilePath, targetFilePath);
+      }
+      const oldBkpDir = getDocBackupDir(oldSafeId);
+      const newBkpDir = getDocBackupDir(targetSafeId);
+      if (fs.existsSync(oldBkpDir) && !fs.existsSync(newBkpDir)) {
+        fs.renameSync(oldBkpDir, newBkpDir);
+      }
+    } catch (e) {}
+  }
+
+  // Создаём снапшот предыдущего состояния перед перезаписью
+  if (fs.existsSync(targetFilePath)) {
+    createBackupSnapshot(targetSafeId, targetFilePath);
   }
 
   fs.writeFile(tempPath, jsonString, 'utf8', err => {
     if (err) return callback(err);
-    fs.rename(tempPath, filePath, callback);
+    fs.rename(tempPath, targetFilePath, renameErr => {
+      if (renameErr) return callback(renameErr);
+      callback(null, targetSafeId);
+    });
   });
 }
 

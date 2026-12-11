@@ -121,16 +121,16 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 7. Сохранение конкретной таблицы
+  // 7. Сохранение конкретной таблицы (с автопереименованием ID при смене заголовка)
   if (req.method === 'POST' && cleanUrl === '/api/save') {
     return readJsonBody(req, (err, parsed) => {
       if (err || !parsed || !Array.isArray(parsed.rows)) {
         return sendJson(res, 400, { error: 'invalid_schema' });
       }
       const formatted = JSON.stringify(parsed, null, 2);
-      storage.saveAtomically(docId, formatted, writeErr => {
+      storage.saveAtomically(docId, parsed, formatted, (writeErr, finalDocId) => {
         if (writeErr) return sendJson(res, 500, { error: 'disk_write_error' });
-        sendJson(res, 200, { ok: true, docId: storage.sanitizeId(docId) });
+        sendJson(res, 200, { ok: true, docId: finalDocId });
       });
     });
   }
