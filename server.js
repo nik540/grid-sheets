@@ -11,7 +11,6 @@ const { parseXlsxBuffer } = require('./server/import-xlsx');
 const PORT = 3000;
 const HOST = '0.0.0.0';
 const ROOT_DIR = __dirname;
-const DATA_FILE = path.join(ROOT_DIR, 'data.json');
 
 storage.init(ROOT_DIR);
 
@@ -30,17 +29,89 @@ function sendJson(res, statusCode, payload) {
   res.end(JSON.stringify(payload));
 }
 
+function readJsonBody(req, callback) {
+  let body = '';
+  let size = 0;
+  req.on('data', chunk => {
+    size += chunk.length;
+    if (size > 10 * 1024 * 1024) {
+      req.destroy();
+      return;
+    }
+    body += chunk;
+  });
+  req.on('end', () => {
+    try {
+      callback(null, body ? JSON.parse(body) : {});
+    } catch (e) {
+      callback(e);
+    }
+  });
+}
+
 const server = http.createServer((req, res) => {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const cleanUrl = parsedUrl.pathname;
+  const docId = parsedUrl.searchParams.get('doc') || 'default';
 
   if (req.method === 'GET' && cleanUrl === '/api/ping') {
     return sendJson(res, 200, { status: 'online', time: Date.now() });
   }
 
+  // 1. Список всех таблиц
+  if (req.method === 'GET' && cleanUrl === '/api/docs') {
+    return sendJson(res, 200, { docs: storage.listDocs() });
+  }
+
+  // 2. Создание новой таблицы
+  if (req.method === 'POST' && cleanUrl === '/api/docs/create') {
+    return readJsonBody(req, (err, data) => {
+      if (err) return sendJson(res, 400, { error: 'invalid_json' });
+      const created = storage.createDoc(data.title, data.initialData);
+      return sendJson(res, 200, { ok: true, id: created.id, doc: created.doc });
+    });
+  }
+
+  // 3. Удаление таблицы
+  if (req.method === 'POST' && cleanUrl === '/api/docs/delete') {
+    return readJsonBody(req, (err, data) => {
+      if (err || !data.id) return sendJson(res, 400, { error: 'missing_id' });
+      const ok = storage.deleteDoc(data.id);
+      return sendJson(res, ok ? 200 : 404, { ok });
+    });
+  }
+
+  // 4. Список сохраненных копий (бэкапов) для документа
+  if (req.method === 'GET' && cleanUrl === '/api/backups') {
+    return sendJson(res, 200, { backups: storage.listBackups(docId) });
+  }
+
+  // 5. Восстановление из резервной копии
+  if (req.method === 'POST' && cleanUrl === '/api/backups/restore') {
+    return readJsonBody(req, (err, data) => {
+      if (err || !data.docId || !data.backupName) {
+        return sendJson(res, 400, { error: 'missing_params' });
+      }
+      const restored = storage.restoreBackup(data.docId, data.backupName);
+      if (!restored) return sendJson(res, 404, { error: 'backup_not_found' });
+      return sendJson(res, 200, { ok: true, doc: restored });
+    });
+  }
+
+  // 6. Загрузка конкретной таблицы
   if (req.method === 'GET' && cleanUrl === '/api/load') {
-    storage.loadRaw((err, raw) => {
-      if (err) return sendJson(res, 404, { error: 'not_found' });
+    storage.loadRaw(docId, (err, raw) => {
+      if (err) {
+        const docs = storage.listDocs();
+        if (docs.length > 0) {
+          return storage.loadRaw(docs[0].id, (e2, raw2) => {
+            if (e2) return sendJson(res, 404, { error: 'not_found' });
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(raw2);
+          });
+        }
+        return sendJson(res, 404, { error: 'not_found' });
+      }
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store'
@@ -50,59 +121,43 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // 7. Сохранение конкретной таблицы
   if (req.method === 'POST' && cleanUrl === '/api/save') {
-    let body = '';
-    let size = 0;
-
-    req.on('data', chunk => {
-      size += chunk.length;
-      if (size > 10 * 1024 * 1024) {
-        res.writeHead(413);
-        res.end('Payload Too Large');
-        req.destroy();
-        return;
+    return readJsonBody(req, (err, parsed) => {
+      if (err || !parsed || !Array.isArray(parsed.rows)) {
+        return sendJson(res, 400, { error: 'invalid_schema' });
       }
-      body += chunk;
+      const formatted = JSON.stringify(parsed, null, 2);
+      storage.saveAtomically(docId, formatted, writeErr => {
+        if (writeErr) return sendJson(res, 500, { error: 'disk_write_error' });
+        sendJson(res, 200, { ok: true, docId: storage.sanitizeId(docId) });
+      });
     });
-
-    req.on('end', () => {
-      try {
-        const parsed = JSON.parse(body);
-        if (!parsed || !Array.isArray(parsed.rows)) {
-          return sendJson(res, 400, { error: 'invalid_schema' });
-        }
-
-        const formatted = JSON.stringify(parsed, null, 2);
-        storage.saveAtomically(formatted, err => {
-          if (err) return sendJson(res, 500, { error: 'disk_write_error' });
-          sendJson(res, 200, { ok: true, savedAt: new Date().toISOString() });
-        });
-      } catch (e) {
-        sendJson(res, 400, { error: 'invalid_json' });
-      }
-    });
-    return;
   }
 
+  // 8. Экспорт JSON
   if (req.method === 'GET' && cleanUrl === '/api/export') {
-    storage.loadRaw((err, raw) => {
+    const safeId = storage.sanitizeId(docId);
+    storage.loadRaw(safeId, (err, raw) => {
       if (err) return sendJson(res, 404, { error: 'no_data_file' });
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
-        'Content-Disposition': 'attachment; filename="table-backup.json"'
+        'Content-Disposition': `attachment; filename="${safeId}.json"`
       });
       res.end(raw);
     });
     return;
   }
 
+  // 9. Экспорт в статический HTML без JS
   if (req.method === 'GET' && cleanUrl === '/api/export-html') {
     try {
       const themeParam = parsedUrl.searchParams.get('theme') || 'light';
-      const staticHtml = buildStaticHtml(ROOT_DIR, DATA_FILE, themeParam);
+      const dataFile = storage.getSheetPath(docId);
+      const staticHtml = buildStaticHtml(ROOT_DIR, dataFile, themeParam);
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
-        'Content-Disposition': 'attachment; filename="table-static.html"'
+        'Content-Disposition': `attachment; filename="${storage.sanitizeId(docId)}.html"`
       });
       res.end(staticHtml);
     } catch (e) {
@@ -111,12 +166,14 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // 10. Экспорт в Excel (.xlsx)
   if (req.method === 'GET' && cleanUrl === '/api/export-xlsx') {
     try {
-      const xlsxBuf = buildXlsxBuffer(DATA_FILE);
+      const dataFile = storage.getSheetPath(docId);
+      const xlsxBuf = buildXlsxBuffer(dataFile);
       res.writeHead(200, {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': 'attachment; filename="table.xlsx"',
+        'Content-Disposition': `attachment; filename="${storage.sanitizeId(docId)}.xlsx"`,
         'Content-Length': xlsxBuf.length
       });
       res.end(xlsxBuf);
@@ -126,22 +183,18 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Импорт и конвертация файла .xlsx в JSON-схему таблицы
+  // 11. Импорт из Excel (.xlsx)
   if (req.method === 'POST' && cleanUrl === '/api/import-xlsx') {
     const chunks = [];
     let size = 0;
-
     req.on('data', chunk => {
       size += chunk.length;
       if (size > 15 * 1024 * 1024) {
-        res.writeHead(413);
-        res.end('File Too Large');
         req.destroy();
         return;
       }
       chunks.push(chunk);
     });
-
     req.on('end', () => {
       try {
         const fileBuf = Buffer.concat(chunks);
@@ -154,6 +207,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Раздача статических файлов
   const relPath = cleanUrl === '/'
     ? 'index.html'
     : path.normalize(cleanUrl).replace(/^(\.\.[\/\\])+/, '').replace(/^\/+/, '');
@@ -186,6 +240,6 @@ server.listen(PORT, HOST, () => {
   console.log('Таблица запущена на Android!');
   console.log(`На телефоне: http://localhost:${PORT}`);
   console.log(`По Wi-Fi:    http://${getLocalIp()}:${PORT}`);
-  console.log(`Файл базы:   ${DATA_FILE}`);
+  console.log(`Папка таблиц: ${path.join(ROOT_DIR, 'sheets')}`);
   console.log('=========================================');
 });

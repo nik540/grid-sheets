@@ -1,7 +1,14 @@
 window.SheetModules = window.SheetModules || {};
 
 const SheetStore = (() => {
-  const STORAGE_KEY = 'grid_sheet_modular_v3';
+  const DOC_ID_KEY = 'grid_sheet_active_doc_id';
+  const STORAGE_PREFIX = 'grid_sheet_cache_';
+
+  let currentDocId = 'data';
+  try {
+    const savedId = localStorage.getItem(DOC_ID_KEY);
+    if (savedId) currentDocId = savedId;
+  } catch (e) {}
 
   let history = [];
   let redoStack = [];
@@ -15,6 +22,19 @@ const SheetStore = (() => {
       { id: 'r3', tpl: 'darkblock-flat', cols: [{ text: '' }, { text: '' }], locked: false, lockedCols: {} }
     ]
   };
+
+  function getCurrentDocId() {
+    return currentDocId;
+  }
+
+  function setCurrentDocId(id) {
+    currentDocId = id;
+    history = [];
+    redoStack = [];
+    try {
+      localStorage.setItem(DOC_ID_KEY, id);
+    } catch (e) {}
+  }
 
   function uid() {
     return 'r_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -32,7 +52,7 @@ const SheetStore = (() => {
 
   function load() {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      const saved = JSON.parse(localStorage.getItem(STORAGE_PREFIX + currentDocId));
       if (saved) normalizeState(saved);
     } catch (e) {}
     return state;
@@ -40,12 +60,12 @@ const SheetStore = (() => {
 
   async function loadFromServer() {
     try {
-      const res = await fetch('/api/load', { cache: 'no-store' });
+      const res = await fetch(`/api/load?doc=${encodeURIComponent(currentDocId)}`, { cache: 'no-store' });
       if (!res.ok) return null;
       const remoteData = await res.json();
       normalizeState(remoteData);
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(STORAGE_PREFIX + currentDocId, JSON.stringify(state));
       } catch (e) {}
       return state;
     } catch (e) {
@@ -53,36 +73,44 @@ const SheetStore = (() => {
     }
   }
 
+  async function saveNow(titleText, onStatus) {
+    clearTimeout(saveTimer);
+    if (onStatus) onStatus('Сохранение...');
+
+    state.title = titleText;
+    const payload = JSON.stringify(state);
+    let localOk = false;
+
+    try {
+      localStorage.setItem(STORAGE_PREFIX + currentDocId, payload);
+      localOk = true;
+    } catch (e) {}
+
+    try {
+      const res = await fetch(`/api/save?doc=${encodeURIComponent(currentDocId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload
+      });
+      if (res.ok) {
+        const info = await res.json();
+        if (info.docId && info.docId !== currentDocId) {
+          setCurrentDocId(info.docId);
+        }
+        if (onStatus) onStatus('Сохранено ✓');
+        return;
+      }
+    } catch (e) {}
+
+    if (onStatus) {
+      onStatus(localOk ? 'Локально ✓' : 'Ошибка сохранения');
+    }
+  }
+
   function save(titleText, onStatus) {
     if (onStatus) onStatus('Сохранение...');
     clearTimeout(saveTimer);
-
-    saveTimer = setTimeout(async () => {
-      state.title = titleText;
-      const payload = JSON.stringify(state);
-      let localOk = false;
-
-      try {
-        localStorage.setItem(STORAGE_KEY, payload);
-        localOk = true;
-      } catch (e) {}
-
-      try {
-        const res = await fetch('/api/save', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payload
-        });
-        if (res.ok) {
-          if (onStatus) onStatus('Файл ✓');
-          return;
-        }
-      } catch (e) {}
-
-      if (onStatus) {
-        onStatus(localOk ? 'Локально ✓' : 'Ошибка');
-      }
-    }, 300);
+    saveTimer = setTimeout(() => saveNow(titleText, onStatus), 300);
   }
 
   function pushHistory(titleText, activeIndex, activeCol) {
@@ -112,12 +140,15 @@ const SheetStore = (() => {
 
   return {
     uid,
+    getCurrentDocId,
+    setCurrentDocId,
     getState: () => state,
     canUndo: () => history.length > 0,
     canRedo: () => redoStack.length > 0,
     load,
     loadFromServer,
     save,
+    saveNow,
     pushHistory,
     undo,
     redo

@@ -15,11 +15,13 @@ window.SheetModules.exporter = (() => {
   function exportStaticHtml() {
     const ModThemes = window.SheetModules.themes || null;
     const theme = ModThemes ? ModThemes.getTheme() : 'light';
-    window.location.href = `/api/export-html?theme=${encodeURIComponent(theme)}`;
+    const docId = SheetStore.getCurrentDocId();
+    window.location.href = `/api/export-html?doc=${encodeURIComponent(docId)}&theme=${encodeURIComponent(theme)}`;
   }
 
   function exportXlsx() {
-    window.location.href = '/api/export-xlsx';
+    const docId = SheetStore.getCurrentDocId();
+    window.location.href = `/api/export-xlsx?doc=${encodeURIComponent(docId)}`;
   }
 
   function syncFromServer(onLoaded, onStatus) {
@@ -34,7 +36,6 @@ window.SheetModules.exporter = (() => {
     });
   }
 
-  // Импорт выбранного файла (.json или .xlsx)
   async function importFile(file, onImported, onStatus) {
     if (!file) return;
     const fileName = file.name.toLowerCase();

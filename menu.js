@@ -19,7 +19,8 @@ window.SheetModules.menu = (() => {
       historySection: document.getElementById('history-section'),
       btnUndo: document.getElementById('btn-undo'),
       btnRedo: document.getElementById('btn-redo'),
-      btnSync: document.getElementById('btn-sync'),
+      btnDocsManager: document.getElementById('btn-docs-manager'),
+      btnSave: document.getElementById('btn-save'),
       btnImport: document.getElementById('btn-import'),
       fileImportInput: document.getElementById('file-import-input'),
       btnExport: document.getElementById('btn-export'),
@@ -28,6 +29,7 @@ window.SheetModules.menu = (() => {
     };
 
     const ModTemplates = window.SheetModules.templates;
+    const ModDocs = window.SheetModules.docs || null;
 
     const initialTpl = ModTemplates.getTemplate(ModTemplates.getCurrentId());
     if (initialTpl && dom.btnAdd) {
@@ -91,9 +93,16 @@ window.SheetModules.menu = (() => {
     dom.btnAdd.addEventListener('pointercancel', () => clearTimeout(holdTimer));
     dom.btnAdd.addEventListener('contextmenu', e => e.preventDefault());
 
-    if (dom.btnSync) {
-      dom.btnSync.addEventListener('click', () => {
-        appApi.syncFromServer();
+    if (dom.btnDocsManager && ModDocs) {
+      dom.btnDocsManager.addEventListener('click', () => {
+        close();
+        ModDocs.openModal(appApi);
+      });
+    }
+
+    if (dom.btnSave) {
+      dom.btnSave.addEventListener('click', () => {
+        appApi.saveNow();
         close();
       });
     }
