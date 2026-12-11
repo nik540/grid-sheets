@@ -1,7 +1,5 @@
-// Инициализация пространства имён модулей
 window.SheetModules = window.SheetModules || {};
 
-// Модуль управления состоянием, автосохранением и историей (Undo/Redo)
 const SheetStore = (() => {
   const STORAGE_KEY = 'grid_sheet_modular_v3';
 
@@ -9,7 +7,6 @@ const SheetStore = (() => {
   let redoStack = [];
   let saveTimer = null;
 
-  // Начальная структура документа по умолчанию с оставшимися шаблонами
   let state = {
     title: 'Новая таблица',
     rows: [
@@ -19,12 +16,10 @@ const SheetStore = (() => {
     ]
   };
 
-  // Генератор уникальных идентификаторов для строк
   function uid() {
     return 'r_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
-  // Приведение загруженных данных к актуальному формату
   function normalizeState(raw) {
     if (!raw || !Array.isArray(raw.rows)) return state;
     raw.rows.forEach(r => {
@@ -35,7 +30,6 @@ const SheetStore = (() => {
     return state;
   }
 
-  // Загрузка кэшированной таблицы из localStorage
   function load() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -44,7 +38,6 @@ const SheetStore = (() => {
     return state;
   }
 
-  // Асинхронная загрузка таблицы с бэкенда Node.js (/api/load)
   async function loadFromServer() {
     try {
       const res = await fetch('/api/load', { cache: 'no-store' });
@@ -60,7 +53,6 @@ const SheetStore = (() => {
     }
   }
 
-  // Отложенное гибридное автосохранение (в браузер и на диск сервера)
   function save(titleText, onStatus) {
     if (onStatus) onStatus('Сохранение...');
     clearTimeout(saveTimer);
@@ -93,7 +85,6 @@ const SheetStore = (() => {
     }, 300);
   }
 
-  // Запись текущего снимка таблицы в стек отмены (макс. 30 шагов)
   function pushHistory(titleText, activeIndex, activeCol) {
     state.title = titleText;
     history.push(JSON.stringify({ state, activeIndex, activeCol }));
@@ -101,7 +92,6 @@ const SheetStore = (() => {
     redoStack = [];
   }
 
-  // Откат на один шаг назад (Undo)
   function undo(titleText, activeIndex, activeCol) {
     if (!history.length) return null;
     state.title = titleText;
@@ -111,7 +101,6 @@ const SheetStore = (() => {
     return prev;
   }
 
-  // Возврат отменённого шага (Redo)
   function redo(titleText, activeIndex, activeCol) {
     if (!redoStack.length) return null;
     state.title = titleText;

@@ -3,7 +3,6 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-// Подключение серверных модулей
 const storage = require('./server/storage');
 const { buildStaticHtml } = require('./server/export-html');
 const { buildXlsxBuffer } = require('./server/export-xlsx');
@@ -13,7 +12,6 @@ const HOST = '0.0.0.0';
 const ROOT_DIR = __dirname;
 const DATA_FILE = path.join(ROOT_DIR, 'data.json');
 
-// Инициализация хранилища и папки резервных копий
 storage.init(ROOT_DIR);
 
 const MIME_TYPES = {
@@ -23,7 +21,6 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8'
 };
 
-// Отправка JSON-ответа без кэширования
 function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -32,17 +29,14 @@ function sendJson(res, statusCode, payload) {
   res.end(JSON.stringify(payload));
 }
 
-// Основной HTTP-сервер
 const server = http.createServer((req, res) => {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const cleanUrl = parsedUrl.pathname;
 
-  // 1. Проверка статуса сервера
   if (req.method === 'GET' && cleanUrl === '/api/ping') {
     return sendJson(res, 200, { status: 'online', time: Date.now() });
   }
 
-  // 2. Загрузка базы данных с диска
   if (req.method === 'GET' && cleanUrl === '/api/load') {
     storage.loadRaw((err, raw) => {
       if (err) return sendJson(res, 404, { error: 'not_found' });
@@ -55,7 +49,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 3. Сохранение базы данных на диск
   if (req.method === 'POST' && cleanUrl === '/api/save') {
     let body = '';
     let size = 0;
@@ -90,7 +83,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 4. Скачивание файла базы JSON
   if (req.method === 'GET' && cleanUrl === '/api/export') {
     storage.loadRaw((err, raw) => {
       if (err) return sendJson(res, 404, { error: 'no_data_file' });
@@ -103,7 +95,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 5. Экспорт в статический HTML + CSS без JavaScript
   if (req.method === 'GET' && cleanUrl === '/api/export-html') {
     try {
       const themeParam = parsedUrl.searchParams.get('theme') || 'light';
@@ -119,7 +110,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 6. Экспорт в формат Excel (.xlsx)
   if (req.method === 'GET' && cleanUrl === '/api/export-xlsx') {
     try {
       const xlsxBuf = buildXlsxBuffer(DATA_FILE);
@@ -135,7 +125,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 7. Раздача статических файлов фронтенда
   const relPath = cleanUrl === '/'
     ? 'index.html'
     : path.normalize(cleanUrl).replace(/^(\.\.[\/\\])+/, '').replace(/^\/+/, '');
@@ -153,7 +142,6 @@ const server = http.createServer((req, res) => {
   });
 });
 
-// Определение локального IP-адреса в сети Wi-Fi
 function getLocalIp() {
   const nets = os.networkInterfaces();
   for (const name of Object.keys(nets)) {

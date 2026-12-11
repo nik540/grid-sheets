@@ -1,6 +1,5 @@
 window.SheetModules = window.SheetModules || {};
 
-// Модуль всплывающего меню (вызывается длительным нажатием на кнопку "+")
 window.SheetModules.menu = (() => {
   let dom = {};
 
@@ -9,6 +8,9 @@ window.SheetModules.menu = (() => {
       btnAdd: document.getElementById('btn-add'),
       overlay: document.getElementById('overlay'),
       tplMenu: document.getElementById('tpl-menu'),
+      insertPosSection: document.getElementById('insert-pos-section'),
+      btnAddAbove: document.getElementById('btn-add-above'),
+      btnAddBelow: document.getElementById('btn-add-below'),
       tplSection: document.getElementById('tpl-section'),
       tplList: document.getElementById('tpl-list'),
       convertSection: document.getElementById('convert-section'),
@@ -25,13 +27,11 @@ window.SheetModules.menu = (() => {
 
     const ModTemplates = window.SheetModules.templates;
 
-    // Установка стартовой подписи кнопки по первому шаблону
     const initialTpl = ModTemplates.getTemplate(ModTemplates.getCurrentId());
     if (initialTpl && dom.btnAdd) {
       dom.btnAdd.textContent = `+ ${initialTpl.name}`;
     }
 
-    // Заполнение списков выбора шаблона и смены формата строки
     ModTemplates.getAll().forEach(t => {
       const addOpt = document.createElement('div');
       addOpt.className = 'option';
@@ -55,7 +55,20 @@ window.SheetModules.menu = (() => {
       dom.convertList.appendChild(convOpt);
     });
 
-    // Обработка короткого тапа (добавить строку) и удержания (меню)
+    if (dom.btnAddAbove) {
+      dom.btnAddAbove.addEventListener('click', () => {
+        appApi.addRow('above');
+        close();
+      });
+    }
+
+    if (dom.btnAddBelow) {
+      dom.btnAddBelow.addEventListener('click', () => {
+        appApi.addRow('below');
+        close();
+      });
+    }
+
     let holdTimer = null;
     let longPressed = false;
 
@@ -70,13 +83,12 @@ window.SheetModules.menu = (() => {
 
     dom.btnAdd.addEventListener('pointerup', () => {
       clearTimeout(holdTimer);
-      if (!longPressed) appApi.addRow();
+      if (!longPressed) appApi.addRow('below');
     });
 
     dom.btnAdd.addEventListener('pointercancel', () => clearTimeout(holdTimer));
     dom.btnAdd.addEventListener('contextmenu', e => e.preventDefault());
 
-    // Привязка кнопок синхронизации, экспорта и истории
     if (dom.btnSync) {
       dom.btnSync.addEventListener('click', () => {
         appApi.syncFromServer();
@@ -120,13 +132,17 @@ window.SheetModules.menu = (() => {
     const { rows, activeIndex } = appApi.getContext();
     const canStruct = ModModes ? ModModes.canModifyStructure() : true;
     const currentTpl = ModTemplates.getCurrentId();
+    const hasActive = activeIndex !== null && Boolean(rows[activeIndex]);
+
+    if (dom.insertPosSection) {
+      dom.insertPosSection.style.display = (canStruct && hasActive) ? 'block' : 'none';
+    }
 
     dom.tplSection.style.display = canStruct ? 'block' : 'none';
     dom.tplList.querySelectorAll('.option').forEach(el => {
       el.classList.toggle('selected', el.dataset.tplId === currentTpl);
     });
 
-    const hasActive = activeIndex !== null && Boolean(rows[activeIndex]);
     dom.convertSection.style.display = (canStruct && hasActive) ? 'block' : 'none';
     if (hasActive) {
       const activeTpl = rows[activeIndex].tpl;

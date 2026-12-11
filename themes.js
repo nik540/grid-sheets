@@ -1,6 +1,5 @@
 window.SheetModules = window.SheetModules || {};
 
-// Модуль управления цветовыми темами (Светлая и Тёмная)
 window.SheetModules.themes = (() => {
   const THEME_KEY = 'grid_sheet_theme';
   const THEMES = [
@@ -8,14 +7,12 @@ window.SheetModules.themes = (() => {
     { id: 'dark', name: '🌙 Тёмная' }
   ];
 
-  // Восстановление сохранённой темы при запуске (с откатом на светлую, если была выбрана удалённая тема)
   let currentTheme = 'light';
   try {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === 'light' || saved === 'dark') currentTheme = saved;
   } catch (e) {}
 
-  // Установка CSS-атрибута темы на корневой элемент <html>
   function applyTheme(id) {
     currentTheme = id;
     if (id === 'light') {
@@ -30,7 +27,6 @@ window.SheetModules.themes = (() => {
 
   applyTheme(currentTheme);
 
-  // Отрисовка блока выбора темы во всплывающем меню
   function renderMenu(container, closeMenu) {
     const section = document.createElement('div');
     section.className = 'menu-section';

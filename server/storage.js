@@ -5,7 +5,6 @@ let dataFile = '';
 let tempFile = '';
 let backupDir = '';
 
-// Настройка путей и создание папки для резервных копий
 function init(rootDir) {
   dataFile = path.join(rootDir, 'data.json');
   tempFile = path.join(rootDir, 'data.json.tmp');
@@ -16,12 +15,10 @@ function init(rootDir) {
   }
 }
 
-// Чтение сырого JSON с диска
 function loadRaw(callback) {
   fs.readFile(dataFile, 'utf8', callback);
 }
 
-// Безопасная атомарная запись через временный файл + копирование бэкапа
 function saveAtomically(jsonString, callback) {
   if (fs.existsSync(dataFile)) {
     const backupFile = path.join(backupDir, 'data.backup.json');

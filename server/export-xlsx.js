@@ -1,6 +1,7 @@
 const fs = require('fs');
 const zlib = require('zlib');
 
+// Таблица контрольных сумм CRC32 для ZIP-контейнера
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -19,6 +20,7 @@ function crc32(buf) {
   return (crc ^ 0xFFFFFFFF) >>> 0;
 }
 
+// Упаковка файлов в стандартный ZIP-архив (.xlsx)
 function createZipBuffer(files) {
   const localParts = [];
   const centralParts = [];
@@ -69,6 +71,7 @@ function createZipBuffer(files) {
   return Buffer.concat([...localParts, centralDir, eocd]);
 }
 
+// Очистка HTML-тегов и недопустимых управляющих символов XML
 function cleanCellXml(val) {
   let str = '';
   if (val !== undefined && val !== null) {
@@ -83,6 +86,7 @@ function cleanCellXml(val) {
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
     .trim();
 
   return str
@@ -91,6 +95,7 @@ function cleanCellXml(val) {
     .replace(/>/g, '&gt;');
 }
 
+// Генерация бинарного буфера Excel (.xlsx) с полными стандартами OpenXML
 function buildXlsxBuffer(dataFile) {
   const rawData = fs.existsSync(dataFile)
     ? JSON.parse(fs.readFileSync(dataFile, 'utf8'))
@@ -100,6 +105,7 @@ function buildXlsxBuffer(dataFile) {
   const mergeCellsXml = [];
   let rowNum = 1;
 
+  // Строка 1: Название таблицы (объединение A1:B1)
   const docTitleXml = cleanCellXml(rawData.title || 'Таблица');
   sheetRowsXml.push(
     `<row r="${rowNum}" ht="26" customHeight="1">` +
@@ -110,6 +116,7 @@ function buildXlsxBuffer(dataFile) {
   mergeCellsXml.push(`<mergeCell ref="A${rowNum}:B${rowNum}"/>`);
   rowNum++;
 
+  // Строки данных
   (rawData.rows || []).forEach(row => {
     const isHeader = row.tpl === 'header';
     const c0 = cleanCellXml(row.cols ? row.cols[0] : '');
@@ -138,8 +145,13 @@ function buildXlsxBuffer(dataFile) {
     ? `<mergeCells count="${mergeCellsXml.length}">${mergeCellsXml.join('')}</mergeCells>`
     : '';
 
+  const NS_TYPES = 'http://openxmlformats.org';
+  const NS_RELS = 'http://openxmlformats.org';
+  const NS_DOC_REL = 'http://openxmlformats.org';
+  const NS_MAIN = 'http://openxmlformats.org';
+
   const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://openxmlformats.org">
+<Types xmlns="${NS_TYPES}">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
@@ -148,25 +160,25 @@ function buildXlsxBuffer(dataFile) {
 </Types>`;
 
   const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://openxmlformats.org">
-  <Relationship Id="rId1" Type="http://openxmlformats.org" Target="xl/workbook.xml"/>
+<Relationships xmlns="${NS_RELS}">
+  <Relationship Id="rId1" Type="${NS_DOC_REL}/officeDocument" Target="xl/workbook.xml"/>
 </Relationships>`;
 
   const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://openxmlformats.org" xmlns:r="http://openxmlformats.org">
+<workbook xmlns="${NS_MAIN}" xmlns:r="${NS_DOC_REL}">
   <sheets>
     <sheet name="Таблица" sheetId="1" r:id="rId1"/>
   </sheets>
 </workbook>`;
 
   const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://openxmlformats.org">
-  <Relationship Id="rId1" Type="http://openxmlformats.org" Target="worksheets/sheet1.xml"/>
-  <Relationship Id="rId2" Type="http://openxmlformats.org" Target="styles.xml"/>
+<Relationships xmlns="${NS_RELS}">
+  <Relationship Id="rId1" Type="${NS_DOC_REL}/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="${NS_DOC_REL}/styles" Target="styles.xml"/>
 </Relationships>`;
 
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://openxmlformats.org">
+<styleSheet xmlns="${NS_MAIN}">
   <fonts count="3">
     <font><sz val="11"/><name val="Calibri"/></font>
     <font><b/><sz val="13"/><name val="Calibri"/></font>
@@ -196,7 +208,7 @@ function buildXlsxBuffer(dataFile) {
 </styleSheet>`;
 
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://openxmlformats.org">
+<worksheet xmlns="${NS_MAIN}">
   <cols>
     <col min="1" max="1" width="32" customWidth="1"/>
     <col min="2" max="2" width="48" customWidth="1"/>

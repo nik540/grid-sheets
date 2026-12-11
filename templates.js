@@ -28,7 +28,7 @@ window.SheetModules.templates = (() => {
     if (templates[id]) currentTpl = id;
   }
 
-  function addRow(rows, activeIndex) {
+  function addRow(rows, activeIndex, position = 'below') {
     const newRow = {
       id: SheetStore.uid(),
       tpl: currentTpl,
@@ -38,9 +38,9 @@ window.SheetModules.templates = (() => {
     };
 
     if (activeIndex !== null && rows[activeIndex]) {
-      const nextIndex = activeIndex + 1;
-      rows.splice(nextIndex, 0, newRow);
-      return { activeIndex: nextIndex, scrolled: false };
+      const insertIndex = position === 'above' ? activeIndex : activeIndex + 1;
+      rows.splice(insertIndex, 0, newRow);
+      return { activeIndex: insertIndex, scrolled: false };
     } else {
       rows.push(newRow);
       return { activeIndex, scrolled: true };

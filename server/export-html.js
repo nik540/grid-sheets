@@ -1,7 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 
-// Сборка чистого статического HTML + CSS файла без JavaScript
 function buildStaticHtml(rootDir, dataFile, themeId) {
   const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
   const styleCss = fs.readFileSync(path.join(rootDir, 'style.css'), 'utf8');
@@ -9,11 +8,9 @@ function buildStaticHtml(rootDir, dataFile, themeId) {
     ? JSON.parse(fs.readFileSync(dataFile, 'utf8'))
     : { title: 'Таблица', rows: [] };
 
-  // Извлечение пользовательских стилей шаблонов
   const tplStyleMatch = indexHtml.match(/<style id="template-styles">([\s\S]*?)<\/style>/i);
   const tplStyles = tplStyleMatch ? tplStyleMatch[1] : '';
 
-  // Парсинг HTML-шаблонов строк
   const templates = {};
   const tplRegex = /<template[^>]*data-tpl="([^"]+)"[^>]*>([\s\S]*?)<\/template>/gi;
   let match;
@@ -22,7 +19,6 @@ function buildStaticHtml(rootDir, dataFile, themeId) {
   }
   const defaultTplKey = Object.keys(templates)[0];
 
-  // Подстановка данных в шаблоны
   const renderedRows = (rawData.rows || []).map(row => {
     let rowHtml = templates[row.tpl] || templates[defaultTplKey] || '';
 

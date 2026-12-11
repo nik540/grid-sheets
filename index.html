@@ -1,15 +1,13 @@
 <!DOCTYPE html>
 <html lang="ru" spellcheck="false">
 <head>
-  <!-- Мета-данные, адаптивность и подключение общих стилей -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Мои Таблицы</title>
   <link rel="stylesheet" href="style.css">
 
-  <!-- Стили пользовательских шаблонов строк и отдельных ячеек -->
   <style id="template-styles">
-    /* Шаблон 1: Заголовок-разделитель (текст строго посередине + border-top) */
+    /* Шаблон 1: Заголовок-разделитель */
     .header .col-full {
       grid-column: 1 / 3;
       background-color: rgba(94, 83, 115, 1);
@@ -21,7 +19,7 @@
       text-align: center;
     }
 
-    /* Шаблон 2: Тёмный блок с верхней пунктирной границей и центром в 1-й ячейке */
+    /* Шаблон 2: Тёмный блок с верхней пунктирной границей */
     .darkblock {
       grid-column: 1 / 3;
       background-color: rgba(94, 83, 115, 1);
@@ -47,7 +45,7 @@
     .darkblock .content { color: #ffffff; font-weight: 700; display: inline-block; max-width: 100%; }
     .darkblock .content__1 { color: #4AF6BB; font-weight: 700; display: inline-block; max-width: 100%; }
 
-    /* Шаблон 3: Тёмный блок без border-top (свой padding, font-weight: 500 и инверсия цветов) */
+    /* Шаблон 3: Тёмный блок без border-top */
     .darkblock-flat {
       border-top: none;
     }
@@ -66,7 +64,6 @@
 </head>
 <body spellcheck="false">
 
-  <!-- Верхняя панель: редактируемый заголовок и индикаторы статуса -->
   <div class="top-bar" id="top-bar">
     <div id="doc-title" contenteditable="true" spellcheck="false">Новая таблица</div>
     <div class="status-group">
@@ -75,10 +72,8 @@
     </div>
   </div>
 
-  <!-- Основной контейнер сетки таблицы -->
   <div class="grid-table" id="grid"></div>
 
-  <!-- HTML-шаблоны строк -->
   <template data-tpl="header" data-name="Заголовок">
     <div class="row-group header">
       <div class="cell col-full" data-col="0" contenteditable="true" spellcheck="false"></div>
@@ -107,15 +102,21 @@
     </div>
   </template>
 
-  <!-- Нижняя панель управления (30% удаление / 70% добавление и меню) -->
   <div class="bottom-bar" id="bottom-bar">
     <button type="button" class="btn del-btn" id="btn-del">− Удалить</button>
     <button type="button" class="btn add-btn" id="btn-add">+ Заголовок</button>
   </div>
 
-  <!-- Всплывающее меню (вызывается долгим нажатием на кнопку "+") -->
   <div class="overlay" id="overlay"></div>
   <div class="menu" id="tpl-menu">
+    <div class="menu-section" id="insert-pos-section">
+      <div class="menu-title">Вставить относительно активной строки</div>
+      <div class="history-row">
+        <div class="option undo-option" id="btn-add-above">⬆ Над строкой</div>
+        <div class="option undo-option" id="btn-add-below">⬇ Под строкой</div>
+      </div>
+    </div>
+
     <div class="menu-section" id="tpl-section">
       <div class="menu-title">Шаблон для новых строк</div>
       <div id="tpl-list"></div>
@@ -128,7 +129,6 @@
 
     <div id="module-sections"></div>
 
-    <!-- Раздел работы с файлом и экспорта (сетка 2x2) -->
     <div class="menu-section" id="file-section">
       <div class="menu-title">Файл и экспорт</div>
       <div class="option-grid grid-2x2">
@@ -145,12 +145,15 @@
     </div>
   </div>
 
-  <!-- Подключение модулей приложения -->
+  <!-- Подключение всех модулей -->
   <script src="store.js"></script>
   <script src="themes.js"></script>
   <script src="modes.js"></script>
   <script src="templates.js"></script>
+  <script src="clipboard.js"></script>
   <script src="renderer.js"></script>
+  <script src="export-client.js"></script>
+  <script src="actions.js"></script>
   <script src="menu.js"></script>
   <script src="app.js"></script>
 </body>
