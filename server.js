@@ -1,23 +1,21 @@
-// Подключение встроенных модулей Node.js (без внешних зависимостей)
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-// Конфигурация сервера и путей к файлам базы данных
+// Подключение серверных модулей
+const storage = require('./server/storage');
+const { buildStaticHtml } = require('./server/export-html');
+const { buildXlsxBuffer } = require('./server/export-xlsx');
+
 const PORT = 3000;
 const HOST = '0.0.0.0';
 const ROOT_DIR = __dirname;
 const DATA_FILE = path.join(ROOT_DIR, 'data.json');
-const TEMP_FILE = path.join(ROOT_DIR, 'data.json.tmp');
-const BACKUP_DIR = path.join(ROOT_DIR, 'backups');
 
-// Создание папки для резервных копий при её отсутствии
-if (!fs.existsSync(BACKUP_DIR)) {
-  fs.mkdirSync(BACKUP_DIR, { recursive: true });
-}
+// Инициализация хранилища и папки резервных копий
+storage.init(ROOT_DIR);
 
-// Сопоставление расширений файлов с MIME-типами для браузера
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -25,7 +23,7 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8'
 };
 
-// Вспомогательная функция отправки JSON-ответа без кэширования
+// Отправка JSON-ответа без кэширования
 function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -34,115 +32,19 @@ function sendJson(res, statusCode, payload) {
   res.end(JSON.stringify(payload));
 }
 
-// Атомарная запись данных на диск с предварительным бэкапом
-function saveTableAtomically(jsonString, callback) {
-  if (fs.existsSync(DATA_FILE)) {
-    const backupFile = path.join(BACKUP_DIR, 'data.backup.json');
-    try {
-      fs.copyFileSync(DATA_FILE, backupFile);
-    } catch (e) {}
-  }
-
-  fs.writeFile(TEMP_FILE, jsonString, 'utf8', err => {
-    if (err) return callback(err);
-    fs.rename(TEMP_FILE, DATA_FILE, callback);
-  });
-}
-
-// Сборка автономного статического HTML+CSS файла без JavaScript
-function buildStaticHtml(themeId) {
-  const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
-  const styleCss = fs.readFileSync(path.join(ROOT_DIR, 'style.css'), 'utf8');
-  const rawData = fs.existsSync(DATA_FILE)
-    ? JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'))
-    : { title: 'Таблица', rows: [] };
-
-  const tplStyleMatch = indexHtml.match(/<style id="template-styles">([\s\S]*?)<\/style>/i);
-  const tplStyles = tplStyleMatch ? tplStyleMatch[1] : '';
-
-  const templates = {};
-  const tplRegex = /<template[^>]*data-tpl="([^"]+)"[^>]*>([\s\S]*?)<\/template>/gi;
-  let match;
-  while ((match = tplRegex.exec(indexHtml)) !== null) {
-    templates[match[1]] = match[2].trim();
-  }
-  const defaultTplKey = Object.keys(templates)[0];
-
-  const renderedRows = (rawData.rows || []).map(row => {
-    let rowHtml = templates[row.tpl] || templates[defaultTplKey] || '';
-
-    rowHtml = rowHtml.replace(
-      /(<div[^>]*class="[^"]*\bcell\b[^"]*"[^>]*data-col="(\d+)"[^>]*>)([\s\S]*?)(<\/div>\s*(?=<div[^>]*data-col=|$))/gi,
-      (full, openTag, colStr, innerHtml, closeTag) => {
-        const colIdx = Number(colStr);
-        const colData = row.cols ? row.cols[colIdx] : undefined;
-
-        if (/data-field="/i.test(innerHtml)) {
-          const updatedInner = innerHtml.replace(
-            /(<[^>]*data-field="([^"]+)"[^>]*>)([\s\S]*?)(<\/[^>]+>)/gi,
-            (fFull, fOpen, fieldName, fDefault, fClose) => {
-              const val = (colData && typeof colData === 'object' && colData[fieldName] !== undefined)
-                ? colData[fieldName]
-                : fDefault;
-              return `${fOpen}${val}${fClose}`;
-            }
-          );
-          return `${openTag}${updatedInner}${closeTag}`;
-        }
-
-        let val = innerHtml;
-        if (colData !== undefined) {
-          val = (typeof colData === 'object' && colData !== null)
-            ? Object.values(colData).filter(Boolean).join(' ')
-            : colData;
-        }
-        return `${openTag}${val}${closeTag}`;
-      }
-    );
-
-    return rowHtml
-      .replace(/\s*contenteditable="[^"]*"/gi, '')
-      .replace(/\s*spellcheck="[^"]*"/gi, '');
-  }).join('\n');
-
-  const safeTitle = String(rawData.title || 'Таблица').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const themeAttr = themeId === 'dark' ? ' data-theme="dark"' : '';
-
-  return `<!DOCTYPE html>
-<html lang="ru"${themeAttr}>
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${safeTitle}</title>
-  <style>
-${styleCss}
-${tplStyles}
-body { padding-bottom: 24px; }
-.bottom-bar, .overlay, .menu, .mode-badge { display: none !important; }
-  </style>
-</head>
-<body>
-  <div class="top-bar">
-    <div id="doc-title">${rawData.title || 'Таблица'}</div>
-  </div>
-  <div class="grid-table">
-${renderedRows}
-  </div>
-</body>
-</html>`;
-}
-
-// Основной HTTP-сервер: обработка API-запросов и раздача файлов
+// Основной HTTP-сервер
 const server = http.createServer((req, res) => {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const cleanUrl = parsedUrl.pathname;
 
+  // 1. Проверка статуса сервера
   if (req.method === 'GET' && cleanUrl === '/api/ping') {
     return sendJson(res, 200, { status: 'online', time: Date.now() });
   }
 
+  // 2. Загрузка базы данных с диска
   if (req.method === 'GET' && cleanUrl === '/api/load') {
-    fs.readFile(DATA_FILE, 'utf8', (err, raw) => {
+    storage.loadRaw((err, raw) => {
       if (err) return sendJson(res, 404, { error: 'not_found' });
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
@@ -153,6 +55,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // 3. Сохранение базы данных на диск
   if (req.method === 'POST' && cleanUrl === '/api/save') {
     let body = '';
     let size = 0;
@@ -176,7 +79,7 @@ const server = http.createServer((req, res) => {
         }
 
         const formatted = JSON.stringify(parsed, null, 2);
-        saveTableAtomically(formatted, err => {
+        storage.saveAtomically(formatted, err => {
           if (err) return sendJson(res, 500, { error: 'disk_write_error' });
           sendJson(res, 200, { ok: true, savedAt: new Date().toISOString() });
         });
@@ -187,8 +90,9 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // 4. Скачивание файла базы JSON
   if (req.method === 'GET' && cleanUrl === '/api/export') {
-    fs.readFile(DATA_FILE, 'utf8', (err, raw) => {
+    storage.loadRaw((err, raw) => {
       if (err) return sendJson(res, 404, { error: 'no_data_file' });
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
@@ -199,10 +103,11 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // 5. Экспорт в статический HTML + CSS без JavaScript
   if (req.method === 'GET' && cleanUrl === '/api/export-html') {
     try {
       const themeParam = parsedUrl.searchParams.get('theme') || 'light';
-      const staticHtml = buildStaticHtml(themeParam);
+      const staticHtml = buildStaticHtml(ROOT_DIR, DATA_FILE, themeParam);
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Disposition': 'attachment; filename="table-static.html"'
@@ -214,7 +119,26 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const relPath = cleanUrl === '/' ? 'index.html' : path.normalize(cleanUrl).replace(/^(\.\.[\/\\])+/, '').replace(/^\/+/, '');
+  // 6. Экспорт в формат Excel (.xlsx)
+  if (req.method === 'GET' && cleanUrl === '/api/export-xlsx') {
+    try {
+      const xlsxBuf = buildXlsxBuffer(DATA_FILE);
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': 'attachment; filename="table.xlsx"',
+        'Content-Length': xlsxBuf.length
+      });
+      res.end(xlsxBuf);
+    } catch (e) {
+      sendJson(res, 500, { error: 'export_xlsx_failed', details: e.message });
+    }
+    return;
+  }
+
+  // 7. Раздача статических файлов фронтенда
+  const relPath = cleanUrl === '/'
+    ? 'index.html'
+    : path.normalize(cleanUrl).replace(/^(\.\.[\/\\])+/, '').replace(/^\/+/, '');
   const filePath = path.join(ROOT_DIR, relPath);
   const ext = path.extname(filePath);
 
@@ -229,6 +153,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
+// Определение локального IP-адреса в сети Wi-Fi
 function getLocalIp() {
   const nets = os.networkInterfaces();
   for (const name of Object.keys(nets)) {
@@ -241,7 +166,7 @@ function getLocalIp() {
 
 server.listen(PORT, HOST, () => {
   console.log('=========================================');
-  console.log(`Таблица запущена на Android!`);
+  console.log('Таблица запущена на Android!');
   console.log(`На телефоне: http://localhost:${PORT}`);
   console.log(`По Wi-Fi:    http://${getLocalIp()}:${PORT}`);
   console.log(`Файл базы:   ${DATA_FILE}`);
