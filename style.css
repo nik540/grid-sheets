@@ -32,27 +32,37 @@
   padding: 0;
 }
 
+html {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--bg-color);
   color: var(--text-color);
-  padding-bottom: 80px;
+  display: grid;
+  justify-items: stretch;
+  align-items: stretch;
+  justify-content: stretch;
+  align-content: stretch;
+  min-height: 92vh;
+  grid-template-rows: auto 1fr auto;
 }
 
+/* Верхняя панель документа */
 .top-bar {
-  padding: 12px 16px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  position: sticky;
-  top: 0;
   background: var(--bg-color);
   z-index: 10;
 }
 
 #doc-title {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 500;
   padding: 4px 8px;
   border-radius: 4px;
@@ -89,22 +99,26 @@ body {
   color: var(--muted-color);
 }
 
-.grid-table {
+/* Контейнеры .main и .container */
+.main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  width: 100%;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(100vmin, 100%);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
 }
 
-.row-group {
-  display: contents;
+.container {
+  background-color: #eee;
+  scroll-snap-align: center;
+  overflow-y: auto;
+  height: calc(100vh - 112px);
+  border: 1px dashed #ece89d;
 }
 
+/* Базовые правила ячеек и вложенных текстовых элементов */
 .cell {
-  border-right: 1px solid var(--border-color);
-  border-bottom: 1px solid var(--border-color);
-  padding: 5px 6px;
   outline: none;
-  font-size: 14px;
   word-wrap: break-word;
   overflow-wrap: break-word;
   word-break: break-word;
@@ -120,20 +134,25 @@ body {
   overflow-wrap: break-word;
   word-break: break-word;
   white-space: pre-wrap;
+  max-width: 100%;
+}
+
+/* В режиме редактирования отключаем user-select: all для удобного курсора */
+.sub-el[contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .sub-el:focus {
   border-radius: 3px;
 }
 
-.row-group .cell:last-child {
-  border-right: none;
-}
-
+/* Подсветка активной строки */
 .row-group.active .cell {
   box-shadow: inset 0 0 0 2px var(--accent-color);
 }
 
+/* Заблокированные ячейки */
 .cell.is-locked {
   background-image: linear-gradient(var(--locked-bg), var(--locked-bg));
 }
@@ -148,11 +167,8 @@ body {
   pointer-events: none;
 }
 
+/* Нижняя панель кнопок */
 .bottom-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
   background: var(--bg-color);
   border-top: 1px solid var(--border-color);
   padding: 10px 12px;
@@ -198,6 +214,7 @@ body {
   opacity: 0.8;
 }
 
+/* Всплывающее меню */
 .overlay {
   position: fixed;
   inset: 0;
@@ -253,7 +270,6 @@ body {
   font-size: 13px;
 }
 
-/* Размещение 3 пунктов ровно в одну строку без нижней границы */
 .option-grid.grid-3 .option {
   flex: 1 1 33.333%;
   border-bottom: none;

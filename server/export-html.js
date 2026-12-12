@@ -1,18 +1,16 @@
 const fs = require('fs');
 const path = require('path');
 
-// Сборка чистого статического HTML файла только со стилями таблицы и шаблонов (без стилей интерфейса приложения)
+// Сборка чистого статического HTML файла строго по структуре html>body>.main>.container>...
 function buildStaticHtml(rootDir, dataFile) {
   const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
   const rawData = fs.existsSync(dataFile)
     ? JSON.parse(fs.readFileSync(dataFile, 'utf8'))
     : { title: 'Таблица', rows: [] };
 
-  // Извлечение только пользовательских стилей шаблонов страницы (<style id="template-styles">)
   const tplStyleMatch = indexHtml.match(/<style id="template-styles">([\s\S]*?)<\/style>/i);
   const tplStyles = tplStyleMatch ? tplStyleMatch[1] : '';
 
-  // Парсинг HTML-шаблонов строк
   const templates = {};
   const tplRegex = /<template[^>]*data-tpl="([^"]+)"[^>]*>([\s\S]*?)<\/template>/gi;
   let match;
@@ -21,7 +19,6 @@ function buildStaticHtml(rootDir, dataFile) {
   }
   const defaultTplKey = Object.keys(templates)[0];
 
-  // Подстановка данных в шаблоны
   const renderedRows = (rawData.rows || []).map(row => {
     let rowHtml = templates[row.tpl] || templates[defaultTplKey] || '';
 
@@ -68,50 +65,48 @@ function buildStaticHtml(rootDir, dataFile) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${safeTitle}</title>
   <style>
-    /* Базовая вёрстка самой таблицы (стили интерфейса приложения исключены) */
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html {
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #ffffff;
-      color: #202124;
-    }
-    .grid-table {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      width: 100%;
+      justify-items: stretch;
+      align-items: stretch;
+      justify-content: stretch;
+      align-content: stretch;
+      min-height: 92vh;
+      grid-template-rows: auto 1fr auto;
     }
-    .row-group {
-      display: contents;
+    .main {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(100vmin, 100vh);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
     }
-    .cell {
-      border-right: 1px solid #dadce0;
-      border-bottom: 1px solid #dadce0;
-      padding: 5px 6px;
-      font-size: 14px;
-      word-wrap: break-word;
-      overflow-wrap: break-word;
-      word-break: break-word;
-      white-space: pre-wrap;
-    }
-    .row-group .cell:last-child {
-      border-right: none;
+    .container {
+      background-color: #eee;
+      scroll-snap-align: center;
+      overflow-y: auto;
+      height: 92vh;
+      border: 1px dashed #ece89d;
     }
     .sub-el {
-      min-width: 16px;
-      min-height: 1.4em;
-      word-wrap: break-word;
-      overflow-wrap: break-word;
-      word-break: break-word;
       white-space: pre-wrap;
+      word-break: break-word;
+      max-width: 100%;
     }
-
-    /* Пользовательские стили шаблонов страницы */
 ${tplStyles}
   </style>
 </head>
 <body>
-  <div class="grid-table">
+  <div class="main">
+    <div class="container">
 ${renderedRows}
+    </div>
   </div>
 </body>
 </html>`;
