@@ -1,7 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 
-// Рендеринг строк одной таблицы по HTML-шаблонам из index.html
 function renderSingleDocContainer(rawData, templates, defaultTplKey) {
   const renderedRows = (rawData.rows || []).map(row => {
     let rowHtml = templates[row.tpl] || templates[defaultTplKey] || '';
@@ -43,7 +42,6 @@ function renderSingleDocContainer(rawData, templates, defaultTplKey) {
   return `    <div class="container">\n${renderedRows}\n    </div>`;
 }
 
-// Сборка чистого статического HTML файла (для одной или всех таблиц из массива dataFiles)
 function buildStaticHtml(rootDir, dataFiles, pageTitle = 'Мои Таблицы') {
   const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
   const filesList = Array.isArray(dataFiles) ? dataFiles : [dataFiles];

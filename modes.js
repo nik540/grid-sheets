@@ -5,15 +5,13 @@ window.SheetModules.modes = (() => {
   const MODES = [
     { id: 'read', name: '👁 Чтение', badge: 'Чтение' },
     { id: 'edit', name: '✏ Редакт.', badge: '' },
-    { id: 'paste', name: '📋 Вставка', badge: 'Вставка' },
+    { id: 'paste', name: '📋 Вставка', badge: 'Вставка' }
     /*
-    // Чтобы вернуть режимы Админ и Ограниченный — раскомментируйте эти строки:
     { id: 'admin', name: '🛡 Админ', badge: 'Админ' },
     { id: 'restricted', name: '🔐 Огранич.', badge: 'Огранич.' }
     */
   ];
 
-  // По умолчанию активен режим чтения; если сохранён отключённый режим — сброс на 'read'
   let currentMode = 'read';
   try {
     const saved = localStorage.getItem(MODE_KEY);
@@ -50,7 +48,6 @@ window.SheetModules.modes = (() => {
 
   function canEditCell(rows, rowIndex, colIndex) {
     if (currentMode === 'read' || currentMode === 'paste') return false;
-    // if (currentMode === 'admin') return true;
     return !isCellLocked(rows, rowIndex, colIndex);
   }
 
@@ -60,34 +57,12 @@ window.SheetModules.modes = (() => {
   }
 
   function canEditTitle() {
-    return currentMode === 'edit'; // || currentMode === 'admin';
+    return currentMode === 'edit';
   }
 
   function canModifyStructure() {
-    return currentMode === 'edit' || currentMode === 'paste'; // || currentMode === 'admin';
+    return currentMode === 'edit' || currentMode === 'paste';
   }
-
-  /*
-  // Функция блокировки разделов, строк и ячеек (для режима Админ)
-  function toggleLock(targetType, rows, rowIndex, colIndex) {
-    const row = rows[rowIndex];
-    if (!row) return;
-
-    if (targetType === 'section') {
-      for (let i = rowIndex; i >= 0; i--) {
-        if (rows[i].tpl === 'header') {
-          rows[i].locked = !rows[i].locked;
-          return;
-        }
-      }
-    } else if (targetType === 'row') {
-      row.locked = !row.locked;
-    } else if (targetType === 'cell') {
-      if (!row.lockedCols) row.lockedCols = {};
-      row.lockedCols[colIndex] = !row.lockedCols[colIndex];
-    }
-  }
-  */
 
   function renderMenu(container, closeMenu, app) {
     const section = document.createElement('div');
@@ -107,64 +82,6 @@ window.SheetModules.modes = (() => {
     });
 
     container.appendChild(section);
-
-    /*
-    // Панель блокировки элементов (доступна только при включённом режиме Админ)
-    const { rows, activeIndex, activeCol } = app.getContext();
-    if (currentMode === 'admin' && activeIndex !== null && rows[activeIndex]) {
-      const adminSec = document.createElement('div');
-      adminSec.className = 'menu-section';
-
-      const row = rows[activeIndex];
-      const hasHeaderAbove = rows.slice(0, activeIndex + 1).some(r => r.tpl === 'header');
-
-      if (hasHeaderAbove) {
-        const secLocked = isSectionLocked(rows, activeIndex);
-        const btnSec = document.createElement('div');
-        btnSec.className = 'option';
-        btnSec.textContent = secLocked ? '🔓 Разблокировать раздел' : '🔒 Заблокировать весь раздел';
-        btnSec.addEventListener('click', () => {
-          app.recordHistory();
-          toggleLock('section', rows, activeIndex, activeCol);
-          app.refresh();
-          app.save();
-          closeMenu();
-        });
-        adminSec.appendChild(btnSec);
-      }
-
-      const btnRow = document.createElement('div');
-      btnRow.className = 'option';
-      btnRow.textContent = row.locked ? '🔓 Разблокировать строку' : '🔒 Заблокировать строку';
-      btnRow.addEventListener('click', () => {
-        app.recordHistory();
-        toggleLock('row', rows, activeIndex, activeCol);
-        app.refresh();
-        app.save();
-        closeMenu();
-      });
-      adminSec.appendChild(btnRow);
-
-      if (activeCol !== null) {
-        const cellLocked = Boolean(row.lockedCols && row.lockedCols[activeCol]);
-        const btnCell = document.createElement('div');
-        btnCell.className = 'option';
-        btnCell.textContent = cellLocked
-          ? `🔓 Разблокировать ячейку (${activeCol + 1})`
-          : `🔒 Заблокировать ячейку (${activeCol + 1})`;
-        btnCell.addEventListener('click', () => {
-          app.recordHistory();
-          toggleLock('cell', rows, activeIndex, activeCol);
-          app.refresh();
-          app.save();
-          closeMenu();
-        });
-        adminSec.appendChild(btnCell);
-      }
-
-      container.appendChild(adminSec);
-    }
-    */
   }
 
   function getBadge() {

@@ -18,7 +18,6 @@ function crc32(buf) {
   return (crc ^ 0xFFFFFFFF) >>> 0;
 }
 
-// Упаковка массива файлов [{ name, data }] в стандартный ZIP-буфер
 function createZipBuffer(files) {
   const localParts = [];
   const centralParts = [];
@@ -76,11 +75,9 @@ function createZipBuffer(files) {
   return Buffer.concat([...localParts, centralDir, eocd]);
 }
 
-// Распаковка ZIP-буфера (читает Central Directory для поддержки файлов с Data Descriptor от Excel/Google)
 function extractZipEntries(zipBuf) {
   const entries = {};
 
-  // Поиск End of Central Directory (0x06054b50) с конца файла
   let eocdOffset = -1;
   for (let i = zipBuf.length - 22; i >= Math.max(0, zipBuf.length - 65558); i--) {
     if (zipBuf.readUInt32LE(i) === 0x06054b50) {
@@ -105,7 +102,6 @@ function extractZipEntries(zipBuf) {
 
     const fileName = zipBuf.toString('utf8', cdOffset + 46, cdOffset + 46 + nameLen);
 
-    // Чтение локального заголовка для точного смещения сжатых данных
     const localNameLen = zipBuf.readUInt16LE(localHeaderOffset + 26);
     const localExtraLen = zipBuf.readUInt16LE(localHeaderOffset + 28);
     const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;

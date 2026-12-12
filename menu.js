@@ -1,205 +1,134 @@
-window.SheetModules = window.SheetModules || {};
+window.AppMenu = (function() {
+  const { state } = window.AppState;
+  const { fetchBackups, restoreBackupOnServer } = window.AppStorage;
+  const { renderDoc } = window.AppRender;
+  const { addRow } = window.AppActions;
+  const { exportJson, exportHtml, exportXlsx, importJsonFile, importXlsxFile } = window.AppExport;
+  const { createNewDoc, deleteCurrentDoc } = window.AppCarousel;
 
-window.SheetModules.menu = (() => {
-  let dom = {};
+  const menuBtn = document.getElementById('menu-btn');
+  const dropdown = document.getElementById('dropdown');
+  const historyModal = document.getElementById('history-modal');
+  const historyList = document.getElementById('history-list');
 
-  function init(appApi) {
-    dom = {
-      btnAdd: document.getElementById('btn-add'),
-      overlay: document.getElementById('overlay'),
-      tplMenu: document.getElementById('tpl-menu'),
-      insertPosSection: document.getElementById('insert-pos-section'),
-      btnAddAbove: document.getElementById('btn-add-above'),
-      btnAddBelow: document.getElementById('btn-add-below'),
-      tplSection: document.getElementById('tpl-section'),
-      tplList: document.getElementById('tpl-list'),
-      convertSection: document.getElementById('convert-section'),
-      convertList: document.getElementById('convert-list'),
-      moduleSections: document.getElementById('module-sections'),
-      historySection: document.getElementById('history-section'),
-      btnUndo: document.getElementById('btn-undo'),
-      btnRedo: document.getElementById('btn-redo'),
-      btnDocsManager: document.getElementById('btn-docs-manager'),
-      btnSave: document.getElementById('btn-save'),
-      btnImport: document.getElementById('btn-import'),
-      fileImportInput: document.getElementById('file-import-input'),
-      btnExport: document.getElementById('btn-export'),
-      btnExportHtml: document.getElementById('btn-export-html'),
-      btnExportHtmlAll: document.getElementById('btn-export-html-all'),
-      btnExportXlsx: document.getElementById('btn-export-xlsx')
-    };
-
-    const ModTemplates = window.SheetModules.templates;
-    const ModDocs = window.SheetModules.docs || null;
-
-    const initialTpl = ModTemplates.getTemplate(ModTemplates.getCurrentId());
-    if (initialTpl && dom.btnAdd) {
-      dom.btnAdd.textContent = `+ ${initialTpl.name}`;
+  function formatBackupName(filename) {
+    const clean = filename.replace('.json', '');
+    const parts = clean.split('_');
+    if (parts.length >= 2) {
+      return `${parts[0]} ${parts[1].replace(/-/g, ':')}`;
     }
-
-    ModTemplates.getAll().forEach(t => {
-      const addOpt = document.createElement('div');
-      addOpt.className = 'option';
-      addOpt.dataset.tplId = t.id;
-      addOpt.textContent = t.name;
-      addOpt.addEventListener('click', () => {
-        ModTemplates.setCurrentId(t.id);
-        dom.btnAdd.textContent = `+ ${t.name}`;
-        close();
-      });
-      dom.tplList.appendChild(addOpt);
-
-      const convOpt = document.createElement('div');
-      convOpt.className = 'option';
-      convOpt.dataset.tplId = t.id;
-      convOpt.textContent = `→ ${t.name}`;
-      convOpt.addEventListener('click', () => {
-        appApi.convertActiveRow(t.id);
-        close();
-      });
-      dom.convertList.appendChild(convOpt);
-    });
-
-    if (dom.btnAddAbove) {
-      dom.btnAddAbove.addEventListener('click', () => {
-        appApi.addRow('above');
-        close();
-      });
-    }
-
-    if (dom.btnAddBelow) {
-      dom.btnAddBelow.addEventListener('click', () => {
-        appApi.addRow('below');
-        close();
-      });
-    }
-
-    let holdTimer = null;
-    let longPressed = false;
-
-    dom.btnAdd.addEventListener('pointerdown', () => {
-      longPressed = false;
-      holdTimer = setTimeout(() => {
-        longPressed = true;
-        if (navigator.vibrate) navigator.vibrate(35);
-        open(appApi);
-      }, 450);
-    });
-
-    dom.btnAdd.addEventListener('pointerup', () => {
-      clearTimeout(holdTimer);
-      if (!longPressed) appApi.addRow('below');
-    });
-
-    dom.btnAdd.addEventListener('pointercancel', () => clearTimeout(holdTimer));
-    dom.btnAdd.addEventListener('contextmenu', e => e.preventDefault());
-
-    if (dom.btnDocsManager && ModDocs) {
-      dom.btnDocsManager.addEventListener('click', () => {
-        close();
-        ModDocs.openModal(appApi);
-      });
-    }
-
-    if (dom.btnSave) {
-      dom.btnSave.addEventListener('click', () => {
-        appApi.saveNow();
-        close();
-      });
-    }
-
-    if (dom.btnImport && dom.fileImportInput) {
-      dom.btnImport.addEventListener('click', () => {
-        dom.fileImportInput.value = '';
-        dom.fileImportInput.click();
-        close();
-      });
-
-      dom.fileImportInput.addEventListener('change', e => {
-        const file = e.target.files && e.target.files[0];
-        if (file) appApi.importFile(file);
-      });
-    }
-
-    if (dom.btnExport) {
-      dom.btnExport.addEventListener('click', () => {
-        appApi.exportJson();
-        close();
-      });
-    }
-
-    if (dom.btnExportHtml) {
-      dom.btnExportHtml.addEventListener('click', () => {
-        appApi.exportStaticHtml(false);
-        close();
-      });
-    }
-
-    if (dom.btnExportHtmlAll) {
-      dom.btnExportHtmlAll.addEventListener('click', () => {
-        appApi.exportStaticHtml(true);
-        close();
-      });
-    }
-
-    if (dom.btnExportXlsx) {
-      dom.btnExportXlsx.addEventListener('click', () => {
-        appApi.exportXlsx();
-        close();
-      });
-    }
-
-    dom.btnUndo.addEventListener('click', () => { appApi.undo(); close(); });
-    dom.btnRedo.addEventListener('click', () => { appApi.redo(); close(); });
-    dom.overlay.addEventListener('click', close);
+    return filename;
   }
 
-  function open(appApi) {
-    if (document.activeElement) document.activeElement.blur();
+  async function openHistoryModal() {
+    historyList.innerHTML = '<div class="history-empty">Загрузка версий...</div>';
+    historyModal.classList.remove('hidden');
 
-    const ModTemplates = window.SheetModules.templates;
-    const ModThemes = window.SheetModules.themes || null;
-    const ModModes = window.SheetModules.modes || null;
-
-    const { rows, activeIndex } = appApi.getContext();
-    const canStruct = ModModes ? ModModes.canModifyStructure() : true;
-    const currentTpl = ModTemplates.getCurrentId();
-    const hasActive = activeIndex !== null && Boolean(rows[activeIndex]);
-
-    if (dom.insertPosSection) {
-      dom.insertPosSection.style.display = (canStruct && hasActive) ? 'block' : 'none';
+    const backups = await fetchBackups(state.activeDocId);
+    if (!backups.length) {
+      historyList.innerHTML = '<div class="history-empty">Сохранённых копий пока нет. Они создаются автоматически при редактировании.</div>';
+      return;
     }
 
-    dom.tplSection.style.display = canStruct ? 'block' : 'none';
-    dom.tplList.querySelectorAll('.option').forEach(el => {
-      el.classList.toggle('selected', el.dataset.tplId === currentTpl);
+    historyList.innerHTML = '';
+    backups.forEach(name => {
+      const item = document.createElement('div');
+      item.className = 'history-item';
+
+      const label = document.createElement('span');
+      label.textContent = formatBackupName(name);
+
+      const btn = document.createElement('button');
+      btn.textContent = 'Восстановить';
+      btn.addEventListener('click', async () => {
+        if (!confirm(`Восстановить версию от ${formatBackupName(name)}?`)) return;
+        const restored = await restoreBackupOnServer(state.activeDocId, name);
+        if (restored) {
+          renderDoc(state.activeDocId, restored);
+          historyModal.classList.add('hidden');
+        }
+      });
+
+      item.appendChild(label);
+      item.appendChild(btn);
+      historyList.appendChild(item);
+    });
+  }
+
+  function initMenu() {
+    menuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dropdown.classList.toggle('hidden');
     });
 
-    dom.convertSection.style.display = (canStruct && hasActive) ? 'block' : 'none';
-    if (hasActive) {
-      const activeTpl = rows[activeIndex].tpl;
-      dom.convertList.querySelectorAll('.option').forEach(el => {
-        el.classList.toggle('selected', el.dataset.tplId === activeTpl);
-      });
-    }
+    document.addEventListener('click', (e) => {
+      if (!dropdown.contains(e.target) && e.target !== menuBtn) {
+        dropdown.classList.add('hidden');
+      }
+    });
 
-    dom.moduleSections.innerHTML = '';
-    if (ModThemes) ModThemes.renderMenu(dom.moduleSections, close, appApi);
-    if (ModModes) ModModes.renderMenu(dom.moduleSections, close, appApi);
+    document.getElementById('add-row-btn').addEventListener('click', () => addRow());
+    document.getElementById('add-doc-btn').addEventListener('click', () => createNewDoc());
 
-    const isReadOnly = ModModes && ModModes.getMode() === 'read';
-    dom.historySection.style.display = isReadOnly ? 'none' : 'flex';
-    dom.btnUndo.classList.toggle('disabled', !SheetStore.canUndo());
-    dom.btnRedo.classList.toggle('disabled', !SheetStore.canRedo());
+    document.getElementById('export-html').addEventListener('click', () => {
+      dropdown.classList.add('hidden');
+      exportHtml(false);
+    });
 
-    dom.overlay.style.display = 'block';
-    dom.tplMenu.style.display = 'block';
+    document.getElementById('export-html-all').addEventListener('click', () => {
+      dropdown.classList.add('hidden');
+      exportHtml(true);
+    });
+
+    document.getElementById('export-xlsx').addEventListener('click', () => {
+      dropdown.classList.add('hidden');
+      exportXlsx();
+    });
+
+    const importXlsxInput = document.getElementById('import-xlsx-file');
+    document.getElementById('import-xlsx-btn').addEventListener('click', () => {
+      dropdown.classList.add('hidden');
+      importXlsxInput.click();
+    });
+    importXlsxInput.addEventListener('change', (e) => {
+      importXlsxFile(e.target.files[0]);
+      importXlsxInput.value = '';
+    });
+
+    document.getElementById('export-json').addEventListener('click', () => {
+      dropdown.classList.add('hidden');
+      exportJson();
+    });
+
+    const importJsonInput = document.getElementById('import-file');
+    document.getElementById('import-json-btn').addEventListener('click', () => {
+      dropdown.classList.add('hidden');
+      importJsonInput.click();
+    });
+    importJsonInput.addEventListener('change', (e) => {
+      importJsonFile(e.target.files[0]);
+      importJsonInput.value = '';
+    });
+
+    document.getElementById('history-btn').addEventListener('click', () => {
+      dropdown.classList.add('hidden');
+      openHistoryModal();
+    });
+
+    document.getElementById('delete-doc-btn').addEventListener('click', () => {
+      dropdown.classList.add('hidden');
+      deleteCurrentDoc();
+    });
+
+    document.getElementById('close-history-btn').addEventListener('click', () => {
+      historyModal.classList.add('hidden');
+    });
+
+    historyModal.addEventListener('click', (e) => {
+      if (e.target === historyModal) historyModal.classList.add('hidden');
+    });
   }
 
-  function close() {
-    dom.overlay.style.display = 'none';
-    dom.tplMenu.style.display = 'none';
-  }
-
-  return { init, open, close };
+  return { initMenu };
 })();
+

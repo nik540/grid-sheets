@@ -1,6 +1,5 @@
 window.SheetModules = window.SheetModules || {};
 
-// Модуль управления несколькими таблицами и историей резервных копий
 window.SheetModules.docs = (() => {
   let modalEl = null;
   let overlayEl = null;
@@ -26,7 +25,6 @@ window.SheetModules.docs = (() => {
     overlayEl.onclick = closeModal;
     document.getElementById('btn-docs-close').onclick = closeModal;
 
-    // Кнопка создания новой таблицы
     document.getElementById('btn-doc-create').onclick = async () => {
       const name = prompt('Название новой таблицы:', 'Новая таблица');
       if (name === null) return;
@@ -37,8 +35,7 @@ window.SheetModules.docs = (() => {
       });
       if (res.ok) {
         const data = await res.json();
-        SheetStore.setCurrentDocId(data.id);
-        appRef.syncFromServer();
+        await appRef.syncFromServer(data.id);
         closeModal();
       }
     };
@@ -57,7 +54,6 @@ window.SheetModules.docs = (() => {
     docsListEl.innerHTML = '<div class="doc-empty">Загрузка списка...</div>';
     backupsListEl.innerHTML = '<div class="doc-empty">Загрузка копий...</div>';
 
-    // 1. Загрузка списка всех таблиц
     try {
       const res = await fetch('/api/docs', { cache: 'no-store' });
       const data = await res.json();
@@ -80,14 +76,12 @@ window.SheetModules.docs = (() => {
           `;
           info.onclick = () => {
             if (!isCurrent) {
-              SheetStore.setCurrentDocId(doc.id);
-              appRef.syncFromServer();
+              appRef.selectDocById(doc.id, true);
             }
             closeModal();
           };
           row.appendChild(info);
 
-          // Кнопка удаления доступна, если таблиц больше одной
           if (docs.length > 1) {
             const delBtn = document.createElement('button');
             delBtn.type = 'button';
@@ -102,13 +96,8 @@ window.SheetModules.docs = (() => {
                 body: JSON.stringify({ id: doc.id })
               });
               if (delRes.ok) {
-                if (isCurrent) {
-                  const nextDoc = docs.find(d => d.id !== doc.id);
-                  if (nextDoc) {
-                    SheetStore.setCurrentDocId(nextDoc.id);
-                    appRef.syncFromServer();
-                  }
-                }
+                const nextDoc = docs.find(d => d.id !== doc.id);
+                await appRef.syncFromServer(isCurrent && nextDoc ? nextDoc.id : currentId);
                 await renderLists();
               }
             };
@@ -122,7 +111,6 @@ window.SheetModules.docs = (() => {
       docsListEl.innerHTML = '<div class="doc-empty">Ошибка загрузки списка</div>';
     }
 
-    // 2. Загрузка сохраненных копий (бэкапов) для текущей таблицы
     try {
       const bRes = await fetch(`/api/backups?doc=${encodeURIComponent(currentId)}`, { cache: 'no-store' });
       const bData = await bRes.json();
@@ -151,7 +139,7 @@ window.SheetModules.docs = (() => {
               body: JSON.stringify({ docId: currentId, backupName: bkp.name })
             });
             if (rRes.ok) {
-              appRef.syncFromServer();
+              await appRef.syncFromServer(currentId);
               closeModal();
             }
           };

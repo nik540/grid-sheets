@@ -5,7 +5,6 @@ let rootDir = '';
 let sheetsDir = '';
 let backupsDir = '';
 
-// Очистка имени файла от опасных символов (поддерживает кириллицу и латиницу)
 function sanitizeId(raw) {
   const clean = String(raw || '')
     .replace(/\.json$/i, '')
@@ -25,7 +24,6 @@ function getDocBackupDir(id) {
   return path.join(backupsDir, sanitizeId(id));
 }
 
-// Подбор уникального ID на основе заголовка (если имя занято, добавит _2, _3...)
 function getUniqueId(desiredTitle, currentSafeId) {
   const baseId = sanitizeId(desiredTitle);
   if (baseId === currentSafeId) return currentSafeId;
@@ -39,7 +37,6 @@ function getUniqueId(desiredTitle, currentSafeId) {
   return candidate;
 }
 
-// Инициализация папок и миграция старого data.json
 function init(baseDir) {
   rootDir = baseDir;
   sheetsDir = path.join(rootDir, 'sheets');
@@ -70,7 +67,6 @@ function init(baseDir) {
   }
 }
 
-// Список всех таблиц в папке sheets/
 function listDocs() {
   if (!fs.existsSync(sheetsDir)) return [];
   const files = fs.readdirSync(sheetsDir).filter(f => f.endsWith('.json'));
@@ -87,13 +83,11 @@ function listDocs() {
   }).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-// Чтение таблицы с диска
 function loadRaw(docId, callback) {
   const filePath = getSheetPath(docId);
   fs.readFile(filePath, 'utf8', callback);
 }
 
-// Создание новой таблицы с уникальным ID
 function createDoc(title, initialData) {
   const cleanTitle = (title || 'Новая таблица').trim();
   const id = getUniqueId(cleanTitle, null);
@@ -112,7 +106,6 @@ function createDoc(title, initialData) {
   return { id, doc };
 }
 
-// Удаление таблицы (перед удалением сохраняется финальная копия в backups/)
 function deleteDoc(docId) {
   const safeId = sanitizeId(docId);
   const filePath = getSheetPath(safeId);
@@ -123,7 +116,6 @@ function deleteDoc(docId) {
   return true;
 }
 
-// Создание снапшота в backups/<id>/ с ротацией (хранятся последние 15 копий)
 function createBackupSnapshot(safeId, sourcePath) {
   try {
     const docBkpDir = getDocBackupDir(safeId);
@@ -144,7 +136,6 @@ function createBackupSnapshot(safeId, sourcePath) {
   } catch (e) {}
 }
 
-// Атомарная запись таблицы с автоматическим переименованием ID и папки бэкапов при смене заголовка
 function saveAtomically(docId, parsedObj, jsonString, callback) {
   const oldSafeId = sanitizeId(docId);
   const newTitle = parsedObj && parsedObj.title ? String(parsedObj.title).trim() : '';
@@ -154,7 +145,6 @@ function saveAtomically(docId, parsedObj, jsonString, callback) {
   const targetFilePath = getSheetPath(targetSafeId);
   const tempPath = `${targetFilePath}.tmp`;
 
-  // Если заголовок изменился — переименовываем старый файл и папку его резервных копий
   if (targetSafeId !== oldSafeId) {
     try {
       if (fs.existsSync(oldFilePath)) {
@@ -168,7 +158,6 @@ function saveAtomically(docId, parsedObj, jsonString, callback) {
     } catch (e) {}
   }
 
-  // Создаём снапшот предыдущего состояния перед перезаписью
   if (fs.existsSync(targetFilePath)) {
     createBackupSnapshot(targetSafeId, targetFilePath);
   }
@@ -182,7 +171,6 @@ function saveAtomically(docId, parsedObj, jsonString, callback) {
   });
 }
 
-// Список сохраненных резервных копий для выбранного документа
 function listBackups(docId) {
   const docBkpDir = getDocBackupDir(docId);
   if (!fs.existsSync(docBkpDir)) return [];
@@ -201,7 +189,6 @@ function listBackups(docId) {
     .sort((a, b) => b.time - a.time);
 }
 
-// Восстановление таблицы из выбранной резервной копии
 function restoreBackup(docId, backupName) {
   const safeId = sanitizeId(docId);
   const safeBkp = path.basename(backupName);

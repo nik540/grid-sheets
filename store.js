@@ -78,7 +78,6 @@ const SheetStore = (() => {
     }
   }
 
-  // Загрузка всех таблиц с сервера для горизонтальной карусели
   async function loadAllFromServer() {
     try {
       const listRes = await fetch('/api/docs', { cache: 'no-store' });

@@ -97,6 +97,10 @@ body {
   font-weight: 600;
 }
 
+.doc-counter:empty {
+  display: none;
+}
+
 .mode-badge {
   font-size: 11px;
   padding: 2px 6px;

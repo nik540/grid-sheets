@@ -1,7 +1,6 @@
 const fs = require('fs');
 const { createZipBuffer } = require('./zip');
 
-// Очистка HTML-тегов и экранирование спецсимволов для XML
 function cleanCellText(val) {
   let str = '';
   if (val !== undefined && val !== null) {
@@ -26,7 +25,6 @@ function cleanCellText(val) {
     .replace(/>/g, '&gt;');
 }
 
-// Генерация бинарного буфера Excel (.xlsx) с sharedStrings.xml для Google Таблиц
 function buildXlsxBuffer(dataFile) {
   const rawData = fs.existsSync(dataFile)
     ? JSON.parse(fs.readFileSync(dataFile, 'utf8'))
@@ -52,7 +50,6 @@ function buildXlsxBuffer(dataFile) {
   const mergeCellsXml = [];
   let rowNum = 1;
 
-  // Строка 1: Название таблицы (объединение A1:B1)
   const titleIdx = addSharedString(rawData.title || 'Таблица');
   sheetRowsXml.push(
     `<row r="${rowNum}" ht="26" customHeight="1">` +
@@ -63,7 +60,6 @@ function buildXlsxBuffer(dataFile) {
   mergeCellsXml.push(`<mergeCell ref="A${rowNum}:B${rowNum}"/>`);
   rowNum++;
 
-  // Строки данных
   (rawData.rows || []).forEach(row => {
     const isHeader = row.tpl === 'header';
     const idx0 = addSharedString(row.cols ? row.cols[0] : '');
@@ -92,7 +88,6 @@ function buildXlsxBuffer(dataFile) {
     ? `<mergeCells count="${mergeCellsXml.length}">${mergeCellsXml.join('')}</mergeCells>`
     : '';
 
-  // Полные стандартные пространства имён ECMA-376 / OpenXML
   const NS_BASE = 'http://' + 'schemas.openxmlformats.org';
   const URI_TYPES = `${NS_BASE}/package/2006/content-types`;
   const URI_RELS = `${NS_BASE}/package/2006/relationships`;

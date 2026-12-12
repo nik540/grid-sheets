@@ -11,7 +11,6 @@ function decodeXmlEntities(str) {
     .replace(/&#10;/g, '\n');
 }
 
-// Парсинг буфера .xlsx в объект { title, rows }
 function parseXlsxBuffer(xlsxBuf) {
   const entries = extractZipEntries(xlsxBuf);
   const sheetBuf = entries['xl/worksheets/sheet1.xml'];
@@ -19,7 +18,6 @@ function parseXlsxBuffer(xlsxBuf) {
     throw new Error('Лист xl/worksheets/sheet1.xml не найден');
   }
 
-  // 1. Чтение таблицы общих строк (sharedStrings.xml), если она есть
   const sharedStrings = [];
   if (entries['xl/sharedStrings.xml']) {
     const ssXml = entries['xl/sharedStrings.xml'].toString('utf8');
@@ -38,7 +36,6 @@ function parseXlsxBuffer(xlsxBuf) {
 
   const sheetXml = sheetBuf.toString('utf8');
 
-  // 2. Поиск объединённых строк (A2:B2 и т.д.) для определения заголовков
   const mergedRowNums = new Set();
   const mergeRegex = /<mergeCell\b[^>]*ref="A(\d+):B\1"[^>]*\/?>/gi;
   let mMatch;
@@ -46,7 +43,6 @@ function parseXlsxBuffer(xlsxBuf) {
     mergedRowNums.add(Number(mMatch[1]));
   }
 
-  // 3. Разбор строк и ячеек колонок A и B
   const parsedRows = [];
   const rowRegex = /<row\b[^>]*r="(\d+)"[^>]*>([\s\S]*?)<\/row>/gi;
   let rMatch;
@@ -97,7 +93,6 @@ function parseXlsxBuffer(xlsxBuf) {
     return { title: 'Импортированная таблица', rows: [] };
   }
 
-  // Первая строка (если A1:B1 объединены и колонка B пуста) считается заголовком документа
   let title = 'Импортированная таблица';
   let startIdx = 0;
   if (parsedRows[0].isMerged && !parsedRows[0].b) {
@@ -105,7 +100,6 @@ function parseXlsxBuffer(xlsxBuf) {
     startIdx = 1;
   }
 
-  // Преобразование строк в шаблоны приложения
   const rows = [];
   let prevWasBlock = false;
 

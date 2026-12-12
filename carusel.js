@@ -1,148 +1,139 @@
-window.SheetModules = window.SheetModules || {};
+window.AppCarousel = (function() {
+  const { state, getActiveContainer } = window.AppState;
+  const { renderDoc } = window.AppRender;
+  const { fetchDocsList, loadDocFromServer, createDocOnServer, deleteDocOnServer, saveNow } = window.AppStorage;
 
-// Модуль горизонтальной карусели (.main > .container) и навигации между таблицами
-window.SheetModules.carousel = (() => {
-  function createCarousel(dom, handlers) {
-    const ModRenderer = window.SheetModules.renderer;
+  const mainCarousel = document.getElementById('main-carousel');
+  const docTabs = document.getElementById('doc-tabs');
 
-    let docsList = [{ id: SheetStore.getCurrentDocId(), doc: SheetStore.load() }];
-    let currentDocIdx = 0;
-
-    const getCurrentItem = () => docsList[currentDocIdx] || docsList[0];
-    const getActiveContainer = () => dom.mainCarousel.querySelectorAll('.container')[currentDocIdx] || null;
-
-    function updateCounterBadge() {
-      if (!dom.docCounter) return;
-      dom.docCounter.textContent = docsList.length > 1
-        ? `${currentDocIdx + 1}/${docsList.length}`
-        : '';
-    }
-
-    function syncTopBarTitle() {
-      const item = getCurrentItem();
-      if (!item) return;
-      if (document.activeElement !== dom.titleEl) {
-        dom.titleEl.textContent = item.doc.title || 'Новая таблица';
-      }
-      updateCounterBadge();
-    }
-
-    function handleRenamed(oldId, newId) {
-      const item = docsList.find(d => d.id === oldId);
-      if (item) item.id = newId;
-      const container = getActiveContainer();
-      if (container) container.dataset.docId = newId;
-    }
-
-    function selectDocByIndex(idx, shouldScroll = false) {
-      if (idx < 0 || idx >= docsList.length) return;
-      const changed = idx !== currentDocIdx;
-      currentDocIdx = idx;
-      const item = docsList[currentDocIdx];
-
-      if (changed) {
-        handlers.onDocChanged(item);
-        dom.mainCarousel.querySelectorAll('.row-group.active').forEach(g => g.classList.remove('active'));
-      }
-
-      syncTopBarTitle();
-
-      if (shouldScroll) {
-        const containers = dom.mainCarousel.querySelectorAll('.container');
-        if (containers[idx]) {
-          containers[idx].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-        }
-      }
-    }
-
-    function selectDocById(docId, shouldScroll = true) {
-      const idx = docsList.findIndex(d => d.id === docId);
-      if (idx !== -1) selectDocByIndex(idx, shouldScroll);
-    }
-
-    function highlightActiveRow(activeIndex) {
-      dom.mainCarousel.querySelectorAll('.container').forEach((cont, cIdx) => {
-        cont.querySelectorAll('.row-group').forEach((g, rIdx) => {
-          g.classList.toggle('active', cIdx === currentDocIdx && rIdx === activeIndex);
-        });
-      });
-    }
-
-    function renderAllContainers(activeIndex) {
-      dom.mainCarousel.innerHTML = '';
-
-      docsList.forEach((item, dIdx) => {
-        const containerEl = document.createElement('div');
-        containerEl.className = 'container';
-        containerEl.dataset.docId = item.id;
-
-        ModRenderer.renderGrid(containerEl, item.doc.rows, dIdx === currentDocIdx ? activeIndex : null, {
-          onSelect: (rIdx, col) => handlers.onCellSelect(rIdx, col, dIdx),
-          onBeforeChange: () => {
-            if (dIdx !== currentDocIdx) selectDocByIndex(dIdx, false);
-            handlers.onBeforeChange();
-          },
-          onChange: () => {
-            if (dIdx !== currentDocIdx) selectDocByIndex(dIdx, false);
-            handlers.onChange();
-          },
-          onNotify: handlers.onNotify
-        });
-
-        dom.mainCarousel.appendChild(containerEl);
-      });
-
-      syncTopBarTitle();
-    }
-
-    function renderActiveContainer(activeIndex) {
-      const containerEl = getActiveContainer();
-      const item = getCurrentItem();
-      if (!containerEl || !item) return renderAllContainers(activeIndex);
-
-      ModRenderer.renderGrid(containerEl, item.doc.rows, activeIndex, {
-        onSelect: (rIdx, col) => handlers.onCellSelect(rIdx, col, currentDocIdx),
-        onBeforeChange: handlers.onBeforeChange,
-        onChange: handlers.onChange,
-        onNotify: handlers.onNotify
-      });
-      syncTopBarTitle();
-    }
-
-    function setDocs(items, targetDocId = null) {
-      docsList = items;
-      const desiredId = targetDocId || SheetStore.getCurrentDocId();
-      const foundIdx = docsList.findIndex(d => d.id === desiredId);
-      currentDocIdx = foundIdx !== -1 ? foundIdx : 0;
-
-      const activeItem = docsList[currentDocIdx];
-      SheetStore.setCurrentDocId(activeItem.id);
-      SheetStore.setActiveState(activeItem.doc);
-      return activeItem;
-    }
-
-    function scrollToCurrentInstant() {
-      const containers = dom.mainCarousel.querySelectorAll('.container');
-      if (containers[currentDocIdx]) {
-        containers[currentDocIdx].scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
-      }
-    }
-
-    return {
-      getCurrentItem,
-      getCurrentIndex: () => currentDocIdx,
-      getActiveContainer,
-      syncTopBarTitle,
-      handleRenamed,
-      selectDocByIndex,
-      selectDocById,
-      highlightActiveRow,
-      renderAllContainers,
-      renderActiveContainer,
-      setDocs,
-      scrollToCurrentInstant
-    };
+  function renderTabs() {
+    docTabs.innerHTML = '';
+    state.docsList.forEach(doc => {
+      const btn = document.createElement('button');
+      btn.className = 'doc-tab' + (doc.id === state.activeDocId ? ' active' : '');
+      btn.textContent = doc.title;
+      btn.dataset.docId = doc.id;
+      btn.addEventListener('click', () => switchToDoc(doc.id, true));
+      docTabs.appendChild(btn);
+    });
   }
 
-  return { createCarousel };
+  function ensureContainers() {
+    const existingIds = new Set(
+      Array.from(mainCarousel.querySelectorAll('.container')).map(c => c.dataset.docId)
+    );
+    state.docsList.forEach(doc => {
+      if (!existingIds.has(doc.id)) {
+        const div = document.createElement('div');
+        div.className = 'container';
+        div.dataset.docId = doc.id;
+        mainCarousel.appendChild(div);
+      }
+    });
+    Array.from(mainCarousel.querySelectorAll('.container')).forEach(c => {
+      if (!state.docsList.some(d => d.id === c.dataset.docId) && state.docsList.length > 0) {
+        c.remove();
+      }
+    });
+  }
+
+  async function preloadAllDocs() {
+    for (const doc of state.docsList) {
+      if (doc.id === state.activeDocId) continue;
+      const container = mainCarousel.querySelector(`.container[data-doc-id="${doc.id}"]`);
+      if (container && container.children.length === 0) {
+        const data = await loadDocFromServer(doc.id);
+        if (data) renderDoc(doc.id, data);
+      }
+    }
+  }
+
+  async function refreshTabs() {
+    state.docsList = await fetchDocsList();
+    if (!state.docsList.length) {
+      state.docsList = [{ id: state.activeDocId, title: 'Таблица 1' }];
+    }
+    ensureContainers();
+    renderTabs();
+    preloadAllDocs();
+  }
+
+  async function switchToDoc(docId, smooth = false) {
+    if (state.activeDocId && state.activeDocId !== docId) {
+      await saveNow(state.activeDocId);
+    }
+    state.activeDocId = docId;
+    renderTabs();
+
+    const container = getActiveContainer();
+    if (container) {
+      if (container.children.length === 0) {
+        const data = await loadDocFromServer(docId);
+        if (data) renderDoc(docId, data);
+      }
+      container.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', inline: 'center', block: 'nearest' });
+    }
+  }
+
+  let scrollTimer = null;
+  mainCarousel.addEventListener('scroll', () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(async () => {
+      const containers = Array.from(mainCarousel.querySelectorAll('.container'));
+      if (!containers.length) return;
+      const center = mainCarousel.scrollLeft + mainCarousel.clientWidth / 2;
+      let closest = containers[0];
+      let minDist = Infinity;
+
+      containers.forEach(c => {
+        const cCenter = c.offsetLeft + c.offsetWidth / 2;
+        const dist = Math.abs(center - cCenter);
+        if (dist < minDist) {
+          minDist = dist;
+          closest = c;
+        }
+      });
+
+      const newId = closest.dataset.docId;
+      if (newId && newId !== state.activeDocId) {
+        await saveNow(state.activeDocId);
+        state.activeDocId = newId;
+        renderTabs();
+        if (closest.children.length === 0) {
+          const data = await loadDocFromServer(newId);
+          if (data) renderDoc(newId, data);
+        }
+      }
+    }, 150);
+  });
+
+  async function createNewDoc() {
+    const title = prompt('Название новой таблицы:', `Таблица ${state.docsList.length + 1}`);
+    if (title === null) return;
+    await saveNow(state.activeDocId);
+
+    const created = await createDocOnServer(title.trim() || 'Новая таблица');
+    if (created && created.id) {
+      await refreshTabs();
+      renderDoc(created.id, created.doc);
+      await switchToDoc(created.id, true);
+    }
+  }
+
+  async function deleteCurrentDoc() {
+    if (state.docsList.length <= 1) {
+      alert('Нельзя удалить единственную таблицу.');
+      return;
+    }
+    if (!confirm('Удалить текущую таблицу? (Её копия останется в папке backups)')) return;
+    const oldId = state.activeDocId;
+    const ok = await deleteDocOnServer(oldId);
+    if (ok) {
+      await refreshTabs();
+      const nextDoc = state.docsList[0];
+      if (nextDoc) await switchToDoc(nextDoc.id, true);
+    }
+  }
+
+  return { refreshTabs, switchToDoc, createNewDoc, deleteCurrentDoc, renderTabs };
 })();

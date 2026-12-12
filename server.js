@@ -58,12 +58,10 @@ const server = http.createServer((req, res) => {
     return sendJson(res, 200, { status: 'online', time: Date.now() });
   }
 
-  // 1. Список всех таблиц
   if (req.method === 'GET' && cleanUrl === '/api/docs') {
     return sendJson(res, 200, { docs: storage.listDocs() });
   }
 
-  // 2. Создание новой таблицы
   if (req.method === 'POST' && cleanUrl === '/api/docs/create') {
     return readJsonBody(req, (err, data) => {
       if (err) return sendJson(res, 400, { error: 'invalid_json' });
@@ -72,7 +70,6 @@ const server = http.createServer((req, res) => {
     });
   }
 
-  // 3. Удаление таблицы
   if (req.method === 'POST' && cleanUrl === '/api/docs/delete') {
     return readJsonBody(req, (err, data) => {
       if (err || !data.id) return sendJson(res, 400, { error: 'missing_id' });
@@ -81,12 +78,10 @@ const server = http.createServer((req, res) => {
     });
   }
 
-  // 4. Список сохранённых копий (бэкапов) для документа
   if (req.method === 'GET' && cleanUrl === '/api/backups') {
     return sendJson(res, 200, { backups: storage.listBackups(docId) });
   }
 
-  // 5. Восстановление из резервной копии
   if (req.method === 'POST' && cleanUrl === '/api/backups/restore') {
     return readJsonBody(req, (err, data) => {
       if (err || !data.docId || !data.backupName) {
@@ -98,7 +93,6 @@ const server = http.createServer((req, res) => {
     });
   }
 
-  // 6. Загрузка конкретной таблицы
   if (req.method === 'GET' && cleanUrl === '/api/load') {
     storage.loadRaw(docId, (err, raw) => {
       if (err) {
@@ -121,7 +115,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 7. Сохранение конкретной таблицы (с автопереименованием ID при смене заголовка)
   if (req.method === 'POST' && cleanUrl === '/api/save') {
     return readJsonBody(req, (err, parsed) => {
       if (err || !parsed || !Array.isArray(parsed.rows)) {
@@ -135,7 +128,6 @@ const server = http.createServer((req, res) => {
     });
   }
 
-  // 8. Экспорт JSON
   if (req.method === 'GET' && cleanUrl === '/api/export') {
     const safeId = storage.sanitizeId(docId);
     storage.loadRaw(safeId, (err, raw) => {
@@ -149,7 +141,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 9. Экспорт в статический HTML без JS (одной или всех таблиц из карусели)
+  // Экспорт в статический HTML без JS (одной или всех таблиц из карусели)
   if (req.method === 'GET' && cleanUrl === '/api/export-html') {
     try {
       const exportAll = parsedUrl.searchParams.get('all') === '1';
@@ -179,7 +171,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 10. Экспорт в Excel (.xlsx)
   if (req.method === 'GET' && cleanUrl === '/api/export-xlsx') {
     try {
       const dataFile = storage.getSheetPath(docId);
@@ -196,7 +187,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 11. Импорт из Excel (.xlsx)
   if (req.method === 'POST' && cleanUrl === '/api/import-xlsx') {
     const chunks = [];
     let size = 0;
@@ -220,7 +210,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Раздача статических файлов
   const relPath = cleanUrl === '/'
     ? 'index.html'
     : path.normalize(cleanUrl).replace(/^(\.\.[\/\\])+/, '').replace(/^\/+/, '');
