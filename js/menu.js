@@ -131,4 +131,3 @@ window.AppMenu = (function() {
 
   return { initMenu };
 })();
-

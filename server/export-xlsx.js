@@ -1,183 +1,193 @@
 const fs = require('fs');
-const { createZipBuffer } = require('./zip');
+const zlib = require('zlib');
 
-function cleanCellText(val) {
-  let str = '';
-  if (val !== undefined && val !== null) {
-    str = typeof val === 'object' ? Object.values(val).filter(Boolean).join(' ') : String(val);
-  }
-  str = str
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/div>|<\/p>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
-    .trim();
-
-  return str
+function escapeXml(str) {
+  return String(str || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
 }
 
-function buildXlsxBuffer(dataFile) {
-  const rawData = fs.existsSync(dataFile)
-    ? JSON.parse(fs.readFileSync(dataFile, 'utf8'))
-    : { title: 'Таблица', rows: [] };
+function colLetter(idx) {
+  let s = '';
+  let n = idx + 1;
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
 
-  const sharedStrings = [];
-  const stringMap = new Map();
-  let totalStringRefs = 0;
-
-  function addSharedString(val) {
-    const clean = cleanCellText(val);
-    totalStringRefs++;
-    if (stringMap.has(clean)) {
-      return stringMap.get(clean);
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
     }
-    const idx = sharedStrings.length;
-    sharedStrings.push(clean);
-    stringMap.set(clean, idx);
-    return idx;
+    table[i] = c;
+  }
+  return table;
+})();
+
+function crc32(buf) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    crc = CRC_TABLE[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function createZip(files) {
+  const localChunks = [];
+  const centralChunks = [];
+  let offset = 0;
+
+  for (const file of files) {
+    const nameBuf = Buffer.from(file.name, 'utf8');
+    const rawBuf = Buffer.isBuffer(file.content) ? file.content : Buffer.from(file.content, 'utf8');
+    const compBuf = zlib.deflateRawSync(rawBuf);
+    const crc = crc32(rawBuf);
+
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(0, 6);
+    localHeader.writeUInt16LE(8, 8);
+    localHeader.writeUInt16LE(0, 10);
+    localHeader.writeUInt16LE(0, 12);
+    localHeader.writeUInt32LE(crc, 14);
+    localHeader.writeUInt32LE(compBuf.length, 18);
+    localHeader.writeUInt32LE(rawBuf.length, 22);
+    localHeader.writeUInt16LE(nameBuf.length, 26);
+    localHeader.writeUInt16LE(0, 28);
+
+    localChunks.push(localHeader, nameBuf, compBuf);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50, 0);
+    centralHeader.writeUInt16LE(20, 4);
+    centralHeader.writeUInt16LE(20, 6);
+    centralHeader.writeUInt16LE(0, 8);
+    centralHeader.writeUInt16LE(8, 10);
+    centralHeader.writeUInt16LE(0, 12);
+    centralHeader.writeUInt16LE(0, 14);
+    centralHeader.writeUInt32LE(crc, 16);
+    centralHeader.writeUInt32LE(compBuf.length, 20);
+    centralHeader.writeUInt32LE(rawBuf.length, 24);
+    centralHeader.writeUInt16LE(nameBuf.length, 28);
+    centralHeader.writeUInt16LE(0, 30);
+    centralHeader.writeUInt16LE(0, 32);
+    centralHeader.writeUInt16LE(0, 34);
+    centralHeader.writeUInt16LE(0, 36);
+    centralHeader.writeUInt32LE(0, 38);
+    centralHeader.writeUInt32LE(offset, 42);
+
+    centralChunks.push(centralHeader, nameBuf);
+    offset += localHeader.length + nameBuf.length + compBuf.length;
   }
 
-  const sheetRowsXml = [];
-  const mergeCellsXml = [];
-  let rowNum = 1;
+  const centralDir = Buffer.concat(centralChunks);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(files.length, 8);
+  eocd.writeUInt16LE(files.length, 10);
+  eocd.writeUInt32LE(centralDir.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
 
-  const titleIdx = addSharedString(rawData.title || 'Таблица');
-  sheetRowsXml.push(
-    `<row r="${rowNum}" ht="26" customHeight="1">` +
-    `<c r="A${rowNum}" s="1" t="s"><v>${titleIdx}</v></c>` +
-    `<c r="B${rowNum}" s="1"/>` +
-    `</row>`
-  );
-  mergeCellsXml.push(`<mergeCell ref="A${rowNum}:B${rowNum}"/>`);
-  rowNum++;
+  return Buffer.concat([...localChunks, centralDir, eocd]);
+}
 
-  (rawData.rows || []).forEach(row => {
-    const isHeader = row.tpl === 'header';
-    const idx0 = addSharedString(row.cols ? row.cols[0] : '');
+function buildXlsxBuffer(dataFilePath) {
+  const raw = fs.existsSync(dataFilePath)
+    ? JSON.parse(fs.readFileSync(dataFilePath, 'utf8'))
+    : { title: 'Таблица', rows: [] };
 
-    if (isHeader) {
-      sheetRowsXml.push(
-        `<row r="${rowNum}" ht="22" customHeight="1">` +
-        `<c r="A${rowNum}" s="2" t="s"><v>${idx0}</v></c>` +
-        `<c r="B${rowNum}" s="2"/>` +
-        `</row>`
-      );
-      mergeCellsXml.push(`<mergeCell ref="A${rowNum}:B${rowNum}"/>`);
-    } else {
-      const idx1 = addSharedString(row.cols ? row.cols[1] : '');
-      sheetRowsXml.push(
-        `<row r="${rowNum}">` +
-        `<c r="A${rowNum}" s="3" t="s"><v>${idx0}</v></c>` +
-        `<c r="B${rowNum}" s="3" t="s"><v>${idx1}</v></c>` +
-        `</row>`
-      );
-    }
-    rowNum++;
-  });
-
-  const mergesBlock = mergeCellsXml.length
-    ? `<mergeCells count="${mergeCellsXml.length}">${mergeCellsXml.join('')}</mergeCells>`
-    : '';
-
-  const NS_BASE = 'http://' + 'schemas.openxmlformats.org';
-  const URI_TYPES = `${NS_BASE}/package/2006/content-types`;
-  const URI_RELS = `${NS_BASE}/package/2006/relationships`;
-  const URI_DOC = `${NS_BASE}/officeDocument/2006/relationships`;
-  const URI_MAIN = `${NS_BASE}/spreadsheetml/2006/main`;
+  const sheetTitle = escapeXml(String(raw.title || 'Лист1').replace(/[\\/?*\[\]:]/g, '_').slice(0, 31));
+  const rowsXml = (raw.rows || []).map((row, rIdx) => {
+    const rNum = rIdx + 1;
+    const cols = Array.isArray(row.cols) ? row.cols : [];
+    const cellsXml = cols.map((colObj, cIdx) => {
+      const ref = `${colLetter(cIdx)}${rNum}`;
+      const text = (colObj && typeof colObj === 'object')
+        ? Object.values(colObj).filter(v => v !== undefined && v !== '').join('\n')
+        : String(colObj || '');
+      const styleAttr = row.header ? ' s="1"' : '';
+      return `<c r="${ref}" t="inlineStr"${styleAttr}><is><t xml:space="preserve">${escapeXml(text)}</t></is></c>`;
+    }).join('');
+    return `<row r="${rNum}">${cellsXml}</row>`;
+  }).join('');
 
   const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="${URI_TYPES}">
+<Types xmlns="http://openxmlformats.org">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
   <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-  <Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>
 </Types>`;
 
-  const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="${URI_RELS}">
-  <Relationship Id="rId1" Type="${URI_DOC}/officeDocument" Target="xl/workbook.xml"/>
+  const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://openxmlformats.org">
+  <Relationship Id="rId1" Type="http://openxmlformats.org" Target="xl/workbook.xml"/>
 </Relationships>`;
 
   const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="${URI_MAIN}" xmlns:r="${URI_DOC}">
+<workbook xmlns="http://openxmlformats.org" xmlns:r="http://openxmlformats.org">
   <sheets>
-    <sheet name="Таблица" sheetId="1" r:id="rId1"/>
+    <sheet name="${sheetTitle}" sheetId="1" r:id="rId1"/>
   </sheets>
 </workbook>`;
 
   const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="${URI_RELS}">
-  <Relationship Id="rId1" Type="${URI_DOC}/worksheet" Target="worksheets/sheet1.xml"/>
-  <Relationship Id="rId2" Type="${URI_DOC}/styles" Target="styles.xml"/>
-  <Relationship Id="rId3" Type="${URI_DOC}/sharedStrings" Target="sharedStrings.xml"/>
+<Relationships xmlns="http://openxmlformats.org">
+  <Relationship Id="rId1" Type="http://openxmlformats.org" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://openxmlformats.org" Target="styles.xml"/>
 </Relationships>`;
 
-  const sharedItemsXml = sharedStrings
-    .map(str => `<si><t xml:space="preserve">${str}</t></si>`)
-    .join('');
-
-  const sharedStringsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<sst xmlns="${URI_MAIN}" count="${totalStringRefs}" uniqueCount="${sharedStrings.length}">${sharedItemsXml}</sst>`;
-
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="${URI_MAIN}">
-  <fonts count="3">
+<styleSheet xmlns="http://openxmlformats.org">
+  <fonts count="2">
     <font><sz val="11"/><name val="Calibri"/></font>
-    <font><b/><sz val="13"/><name val="Calibri"/></font>
-    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><name val="Calibri"/></font>
   </fonts>
   <fills count="3">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF5E5373"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF3E4B2"/></patternFill></fill>
   </fills>
-  <borders count="2">
-    <border/>
-    <border>
-      <left style="thin"><color rgb="FFDADCE0"/></left>
-      <right style="thin"><color rgb="FFDADCE0"/></right>
-      <top style="thin"><color rgb="FFDADCE0"/></top>
-      <bottom style="thin"><color rgb="FFDADCE0"/></bottom>
-    </border>
-  </borders>
+  <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="4">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-    <xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
+  <cellXfs count="2">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf>
   </cellXfs>
 </styleSheet>`;
 
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="${URI_MAIN}">
+<worksheet xmlns="http://openxmlformats.org">
   <cols>
-    <col min="1" max="1" width="32" customWidth="1"/>
-    <col min="2" max="2" width="48" customWidth="1"/>
+    <col min="1" max="1" width="35" customWidth="1"/>
+    <col min="2" max="2" width="28" customWidth="1"/>
+    <col min="3" max="3" width="14" customWidth="1"/>
+    <col min="4" max="4" width="10" customWidth="1"/>
   </cols>
-  <sheetData>${sheetRowsXml.join('')}</sheetData>
-  ${mergesBlock}
+  <sheetData>${rowsXml}</sheetData>
 </worksheet>`;
 
-  return createZipBuffer([
-    { name: '[Content_Types].xml', data: contentTypesXml },
-    { name: '_rels/.rels', data: relsXml },
-    { name: 'xl/workbook.xml', data: workbookXml },
-    { name: 'xl/_rels/workbook.xml.rels', data: workbookRelsXml },
-    { name: 'xl/sharedStrings.xml', data: sharedStringsXml },
-    { name: 'xl/styles.xml', data: stylesXml },
-    { name: 'xl/worksheets/sheet1.xml', data: sheetXml }
+  return createZip([
+    { name: '[Content_Types].xml', content: contentTypesXml },
+    { name: '_rels/.rels', content: rootRelsXml },
+    { name: 'xl/workbook.xml', content: workbookXml },
+    { name: 'xl/_rels/workbook.xml.rels', content: workbookRelsXml },
+    { name: 'xl/styles.xml', content: stylesXml },
+    { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
   ]);
 }
 

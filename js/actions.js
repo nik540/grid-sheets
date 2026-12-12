@@ -147,4 +147,3 @@ window.AppActions = (function() {
 
   return { addRow, createRowElement, hideContextMenu };
 })();
-

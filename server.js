@@ -141,7 +141,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Экспорт в статический HTML без JS (одной или всех таблиц из карусели)
   if (req.method === 'GET' && cleanUrl === '/api/export-html') {
     try {
       const exportAll = parsedUrl.searchParams.get('all') === '1';
@@ -239,9 +238,9 @@ function getLocalIp() {
 
 server.listen(PORT, HOST, () => {
   console.log('=========================================');
-  console.log('Таблица запущена на Android!');
-  console.log(`На телефоне: http://localhost:${PORT}`);
-  console.log(`По Wi-Fi:    http://${getLocalIp()}:${PORT}`);
-  console.log(`Папка таблиц: ${path.join(ROOT_DIR, 'sheets')}`);
+  console.log('Таблица запущена!');
+  console.log(`На устройстве: http://localhost:${PORT}`);
+  console.log(`По Wi-Fi:      http://${getLocalIp()}:${PORT}`);
+  console.log(`Папка таблиц:  ${path.join(ROOT_DIR, 'sheets')}`);
   console.log('=========================================');
 });

@@ -1,107 +1,93 @@
 const fs = require('fs');
 const path = require('path');
 
-let rootDir = '';
-let sheetsDir = '';
-let backupsDir = '';
+let SHEETS_DIR = '';
+let BACKUPS_DIR = '';
+const lastBackupTime = new Map();
+const BACKUP_INTERVAL_MS = 60 * 1000;
+const MAX_BACKUPS_PER_DOC = 25;
 
-function sanitizeId(raw) {
-  const clean = String(raw || '')
-    .replace(/\.json$/i, '')
-    .trim()
-    .replace(/[\/\\?%*:|"<>]/g, '_')
-    .replace(/\s+/g, '_')
-    .replace(/_{2,}/g, '_')
-    .replace(/^_+|_+$/g, '');
-  return clean || 'default';
+function sanitizeId(id) {
+  return String(id || 'default').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || 'default';
 }
 
-function getSheetPath(id) {
-  return path.join(sheetsDir, `${sanitizeId(id)}.json`);
+function getSheetPath(docId) {
+  return path.join(SHEETS_DIR, `${sanitizeId(docId)}.json`);
 }
 
-function getDocBackupDir(id) {
-  return path.join(backupsDir, sanitizeId(id));
+function getBackupDir(docId) {
+  return path.join(BACKUPS_DIR, sanitizeId(docId));
 }
 
-function getUniqueId(desiredTitle, currentSafeId) {
-  const baseId = sanitizeId(desiredTitle);
-  if (baseId === currentSafeId) return currentSafeId;
-
-  let candidate = baseId;
-  let counter = 1;
-  while (candidate !== currentSafeId && fs.existsSync(getSheetPath(candidate))) {
-    counter++;
-    candidate = `${baseId}_${counter}`;
-  }
-  return candidate;
+function defaultDocTemplate(title = 'Таблица 1') {
+  return {
+    title,
+    updatedAt: Date.now(),
+    rows: [
+      {
+        tpl: 'default',
+        header: true,
+        cols: [
+          { title: 'Наименование', desc: 'Подзаголовок' },
+          { text: 'Заметка' },
+          { price: 'Цена', old: '' },
+          { qty: 'Кол-во' }
+        ]
+      },
+      {
+        tpl: 'default',
+        header: false,
+        cols: [
+          { title: 'Пример позиции', desc: 'Описание элемента' },
+          { text: 'В наличии' },
+          { price: '1500', old: '1800' },
+          { qty: '1' }
+        ]
+      }
+    ]
+  };
 }
 
-function init(baseDir) {
-  rootDir = baseDir;
-  sheetsDir = path.join(rootDir, 'sheets');
-  backupsDir = path.join(rootDir, 'backups');
+function init(rootDir) {
+  SHEETS_DIR = path.join(rootDir, 'sheets');
+  BACKUPS_DIR = path.join(rootDir, 'backups');
 
-  if (!fs.existsSync(sheetsDir)) fs.mkdirSync(sheetsDir, { recursive: true });
-  if (!fs.existsSync(backupsDir)) fs.mkdirSync(backupsDir, { recursive: true });
+  if (!fs.existsSync(SHEETS_DIR)) fs.mkdirSync(SHEETS_DIR, { recursive: true });
+  if (!fs.existsSync(BACKUPS_DIR)) fs.mkdirSync(BACKUPS_DIR, { recursive: true });
 
-  const legacyFile = path.join(rootDir, 'data.json');
-  const migratedFile = getSheetPath('data');
-  if (fs.existsSync(legacyFile) && !fs.existsSync(migratedFile)) {
-    try {
-      fs.copyFileSync(legacyFile, migratedFile);
-    } catch (e) {}
-  }
-
-  const existing = fs.readdirSync(sheetsDir).filter(f => f.endsWith('.json'));
-  if (existing.length === 0) {
-    const initialDoc = {
-      title: 'Новая таблица',
-      rows: [
-        { id: 'r1', tpl: 'header', cols: ['Основной раздел'], locked: false },
-        { id: 'r2', tpl: 'darkblock', cols: [{ text: '' }, { text: '' }], locked: false, lockedCols: {} },
-        { id: 'r3', tpl: 'darkblock-flat', cols: [{ text: '' }, { text: '' }], locked: false, lockedCols: {} }
-      ]
-    };
-    fs.writeFileSync(getSheetPath('default'), JSON.stringify(initialDoc, null, 2), 'utf8');
+  const files = fs.readdirSync(SHEETS_DIR).filter(f => f.endsWith('.json'));
+  if (files.length === 0) {
+    const defPath = getSheetPath('default');
+    fs.writeFileSync(defPath, JSON.stringify(defaultDocTemplate('Таблица 1'), null, 2), 'utf8');
   }
 }
 
 function listDocs() {
-  if (!fs.existsSync(sheetsDir)) return [];
-  const files = fs.readdirSync(sheetsDir).filter(f => f.endsWith('.json'));
-  return files.map(file => {
-    const id = file.replace(/\.json$/i, '');
-    const fullPath = path.join(sheetsDir, file);
-    const stat = fs.statSync(fullPath);
-    let title = id;
+  if (!fs.existsSync(SHEETS_DIR)) return [];
+  const files = fs.readdirSync(SHEETS_DIR).filter(f => f.endsWith('.json'));
+  const docs = files.map(file => {
+    const id = file.replace(/\.json$/, '');
+    const fullPath = path.join(SHEETS_DIR, file);
     try {
+      const stat = fs.statSync(fullPath);
       const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
-      if (parsed && parsed.title) title = parsed.title;
-    } catch (e) {}
-    return { id, title, updatedAt: stat.mtimeMs };
-  }).sort((a, b) => b.updatedAt - a.updatedAt);
-}
-
-function loadRaw(docId, callback) {
-  const filePath = getSheetPath(docId);
-  fs.readFile(filePath, 'utf8', callback);
+      return {
+        id,
+        title: parsed.title || id,
+        updatedAt: parsed.updatedAt || stat.mtimeMs
+      };
+    } catch (e) {
+      return { id, title: id, updatedAt: 0 };
+    }
+  });
+  return docs.sort((a, b) => (a.id === 'default' ? -1 : b.id === 'default' ? 1 : a.id.localeCompare(b.id)));
 }
 
 function createDoc(title, initialData) {
-  const cleanTitle = (title || 'Новая таблица').trim();
-  const id = getUniqueId(cleanTitle, null);
-
+  const id = `doc_${Date.now().toString(36)}`;
   const doc = initialData && Array.isArray(initialData.rows)
-    ? initialData
-    : {
-        title: cleanTitle,
-        rows: [
-          { id: 'r1', tpl: 'header', cols: ['Раздел 1'], locked: false },
-          { id: 'r2', tpl: 'darkblock', cols: [{ text: '' }, { text: '' }], locked: false, lockedCols: {} }
-        ]
-      };
-
+    ? { ...initialData, title: title || initialData.title || 'Новая таблица', updatedAt: Date.now() }
+    : defaultDocTemplate(title || 'Новая таблица');
   fs.writeFileSync(getSheetPath(id), JSON.stringify(doc, null, 2), 'utf8');
   return { id, doc };
 }
@@ -111,98 +97,81 @@ function deleteDoc(docId) {
   const filePath = getSheetPath(safeId);
   if (!fs.existsSync(filePath)) return false;
 
-  createBackupSnapshot(safeId, filePath);
+  createBackupIfNeeded(safeId, true);
   fs.unlinkSync(filePath);
   return true;
 }
 
-function createBackupSnapshot(safeId, sourcePath) {
+function loadRaw(docId, callback) {
+  const filePath = getSheetPath(docId);
+  fs.readFile(filePath, 'utf8', callback);
+}
+
+function formatTimestamp() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+}
+
+function createBackupIfNeeded(docId, force = false) {
+  const safeId = sanitizeId(docId);
+  const filePath = getSheetPath(safeId);
+  if (!fs.existsSync(filePath)) return;
+
+  const now = Date.now();
+  const prev = lastBackupTime.get(safeId) || 0;
+  if (!force && now - prev < BACKUP_INTERVAL_MS) return;
+
+  const bDir = getBackupDir(safeId);
+  if (!fs.existsSync(bDir)) fs.mkdirSync(bDir, { recursive: true });
+
+  const backupFile = path.join(bDir, `${formatTimestamp()}.json`);
   try {
-    const docBkpDir = getDocBackupDir(safeId);
-    if (!fs.existsSync(docBkpDir)) fs.mkdirSync(docBkpDir, { recursive: true });
+    fs.copyFileSync(filePath, backupFile);
+    lastBackupTime.set(safeId, now);
 
-    const now = new Date();
-    const stamp = now.toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const bkpFile = path.join(docBkpDir, `${stamp}.json`);
-    fs.copyFileSync(sourcePath, bkpFile);
-
-    const allBkps = fs.readdirSync(docBkpDir)
-      .filter(f => f.endsWith('.json'))
-      .sort();
-    while (allBkps.length > 15) {
-      const oldest = allBkps.shift();
-      fs.unlinkSync(path.join(docBkpDir, oldest));
+    const existing = fs.readdirSync(bDir).filter(f => f.endsWith('.json')).sort();
+    while (existing.length > MAX_BACKUPS_PER_DOC) {
+      const oldest = existing.shift();
+      fs.unlinkSync(path.join(bDir, oldest));
     }
   } catch (e) {}
 }
 
-function saveAtomically(docId, parsedObj, jsonString, callback) {
-  const oldSafeId = sanitizeId(docId);
-  const newTitle = parsedObj && parsedObj.title ? String(parsedObj.title).trim() : '';
-  const targetSafeId = newTitle ? getUniqueId(newTitle, oldSafeId) : oldSafeId;
+function saveAtomically(docId, parsedObj, formattedStr, callback) {
+  const safeId = sanitizeId(docId);
+  createBackupIfNeeded(safeId, false);
 
-  const oldFilePath = getSheetPath(oldSafeId);
-  const targetFilePath = getSheetPath(targetSafeId);
-  const tempPath = `${targetFilePath}.tmp`;
+  const filePath = getSheetPath(safeId);
+  const tmpPath = `${filePath}.tmp`;
 
-  if (targetSafeId !== oldSafeId) {
-    try {
-      if (fs.existsSync(oldFilePath)) {
-        fs.renameSync(oldFilePath, targetFilePath);
-      }
-      const oldBkpDir = getDocBackupDir(oldSafeId);
-      const newBkpDir = getDocBackupDir(targetSafeId);
-      if (fs.existsSync(oldBkpDir) && !fs.existsSync(newBkpDir)) {
-        fs.renameSync(oldBkpDir, newBkpDir);
-      }
-    } catch (e) {}
-  }
-
-  if (fs.existsSync(targetFilePath)) {
-    createBackupSnapshot(targetSafeId, targetFilePath);
-  }
-
-  fs.writeFile(tempPath, jsonString, 'utf8', err => {
+  fs.writeFile(tmpPath, formattedStr, 'utf8', err => {
     if (err) return callback(err);
-    fs.rename(tempPath, targetFilePath, renameErr => {
+    fs.rename(tmpPath, filePath, renameErr => {
       if (renameErr) return callback(renameErr);
-      callback(null, targetSafeId);
+      callback(null, safeId);
     });
   });
 }
 
 function listBackups(docId) {
-  const docBkpDir = getDocBackupDir(docId);
-  if (!fs.existsSync(docBkpDir)) return [];
-
-  return fs.readdirSync(docBkpDir)
-    .filter(f => f.endsWith('.json'))
-    .map(file => {
-      const fullPath = path.join(docBkpDir, file);
-      const stat = fs.statSync(fullPath);
-      return {
-        name: file,
-        time: stat.mtimeMs,
-        size: stat.size
-      };
-    })
-    .sort((a, b) => b.time - a.time);
+  const bDir = getBackupDir(docId);
+  if (!fs.existsSync(bDir)) return [];
+  return fs.readdirSync(bDir).filter(f => f.endsWith('.json')).sort().reverse();
 }
 
 function restoreBackup(docId, backupName) {
   const safeId = sanitizeId(docId);
-  const safeBkp = path.basename(backupName);
-  const bkpPath = path.join(getDocBackupDir(safeId), safeBkp);
-  const targetPath = getSheetPath(safeId);
+  const safeBackup = path.basename(backupName);
+  const backupPath = path.join(getBackupDir(safeId), safeBackup);
+  if (!fs.existsSync(backupPath)) return null;
 
-  if (!fs.existsSync(bkpPath)) return null;
-
-  const raw = fs.readFileSync(bkpPath, 'utf8');
-  if (fs.existsSync(targetPath)) {
-    createBackupSnapshot(safeId, targetPath);
-  }
-  fs.writeFileSync(targetPath, raw, 'utf8');
-  return JSON.parse(raw);
+  createBackupIfNeeded(safeId, true);
+  const content = fs.readFileSync(backupPath, 'utf8');
+  const parsed = JSON.parse(content);
+  parsed.updatedAt = Date.now();
+  fs.writeFileSync(getSheetPath(safeId), JSON.stringify(parsed, null, 2), 'utf8');
+  return parsed;
 }
 
 module.exports = {
@@ -210,9 +179,9 @@ module.exports = {
   sanitizeId,
   getSheetPath,
   listDocs,
-  loadRaw,
   createDoc,
   deleteDoc,
+  loadRaw,
   saveAtomically,
   listBackups,
   restoreBackup

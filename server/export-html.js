@@ -5,6 +5,10 @@ function renderSingleDocContainer(rawData, templates, defaultTplKey) {
   const renderedRows = (rawData.rows || []).map(row => {
     let rowHtml = templates[row.tpl] || templates[defaultTplKey] || '';
 
+    if (row.header) {
+      rowHtml = rowHtml.replace(/(<div[^>]*class="[^"]*\brow\b)([^"]*")/i, '$1 col-header$2');
+    }
+
     rowHtml = rowHtml.replace(
       /(<div[^>]*class="[^"]*\bcell\b[^"]*"[^>]*data-col="(\d+)"[^>]*>)([\s\S]*?)(<\/div>\s*(?=<div[^>]*data-col=|$))/gi,
       (full, openTag, colStr, innerHtml, closeTag) => {
