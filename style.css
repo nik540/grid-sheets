@@ -35,8 +35,10 @@
 html {
   font-size: 14px;
   overflow-wrap: anywhere;
+  height: 100%;
 }
 
+/* Жёсткая фиксация экрана: верхняя панель (auto), карусель (1fr), нижняя панель (auto) */
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--bg-color);
@@ -46,11 +48,13 @@ body {
   align-items: stretch;
   justify-content: stretch;
   align-content: stretch;
-  min-height: 92vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   grid-template-rows: auto 1fr auto;
 }
 
-/* Верхняя панель документа */
+/* Верхняя закреплённая панель документа */
 .top-bar {
   padding: 10px 14px;
   border-bottom: 1px solid var(--border-color);
@@ -58,7 +62,7 @@ body {
   justify-content: space-between;
   align-items: center;
   background: var(--bg-color);
-  z-index: 10;
+  z-index: 20;
 }
 
 #doc-title {
@@ -67,17 +71,30 @@ body {
   padding: 4px 8px;
   border-radius: 4px;
   outline: none;
-  width: 60%;
+  width: 55%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #doc-title:focus {
   box-shadow: inset 0 0 0 2px var(--accent-color);
+  white-space: normal;
 }
 
 .status-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+
+.doc-counter {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--header-bg);
+  color: var(--muted-color);
+  font-weight: 600;
 }
 
 .mode-badge {
@@ -99,21 +116,27 @@ body {
   color: var(--muted-color);
 }
 
-/* Контейнеры .main и .container */
+/* Горизонтальный контейнер таблиц с scroll-snap */
 .main {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(100vmin, 100%);
+  grid-auto-columns: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  height: 100%;
+  min-height: 0;
 }
 
 .container {
   background-color: #eee;
   scroll-snap-align: center;
+  scroll-snap-stop: always;
   overflow-y: auto;
-  height: calc(100vh - 112px);
+  height: 100%;
   border: 1px dashed #ece89d;
+  padding-bottom: 16px;
 }
 
 /* Базовые правила ячеек и вложенных текстовых элементов */
@@ -137,7 +160,6 @@ body {
   max-width: 100%;
 }
 
-/* В режиме редактирования отключаем user-select: all для удобного курсора */
 .sub-el[contenteditable="true"] {
   user-select: text;
   -webkit-user-select: text;
@@ -167,7 +189,7 @@ body {
   pointer-events: none;
 }
 
-/* Нижняя панель кнопок */
+/* Нижняя закреплённая панель кнопок */
 .bottom-bar {
   background: var(--bg-color);
   border-top: 1px solid var(--border-color);

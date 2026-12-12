@@ -25,6 +25,7 @@ window.SheetModules.menu = (() => {
       fileImportInput: document.getElementById('file-import-input'),
       btnExport: document.getElementById('btn-export'),
       btnExportHtml: document.getElementById('btn-export-html'),
+      btnExportHtmlAll: document.getElementById('btn-export-html-all'),
       btnExportXlsx: document.getElementById('btn-export-xlsx')
     };
 
@@ -129,7 +130,14 @@ window.SheetModules.menu = (() => {
 
     if (dom.btnExportHtml) {
       dom.btnExportHtml.addEventListener('click', () => {
-        appApi.exportStaticHtml();
+        appApi.exportStaticHtml(false);
+        close();
+      });
+    }
+
+    if (dom.btnExportHtmlAll) {
+      dom.btnExportHtmlAll.addEventListener('click', () => {
+        appApi.exportStaticHtml(true);
         close();
       });
     }

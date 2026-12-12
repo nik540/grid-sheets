@@ -12,28 +12,15 @@ window.SheetModules.exporter = (() => {
     URL.revokeObjectURL(url);
   }
 
-  function exportStaticHtml() {
-    const ModThemes = window.SheetModules.themes || null;
-    const theme = ModThemes ? ModThemes.getTheme() : 'light';
+  function exportStaticHtml(exportAll = false) {
     const docId = SheetStore.getCurrentDocId();
-    window.location.href = `/api/export-html?doc=${encodeURIComponent(docId)}&theme=${encodeURIComponent(theme)}`;
+    const query = exportAll ? 'all=1' : `doc=${encodeURIComponent(docId)}`;
+    window.location.href = `/api/export-html?${query}`;
   }
 
   function exportXlsx() {
     const docId = SheetStore.getCurrentDocId();
     window.location.href = `/api/export-xlsx?doc=${encodeURIComponent(docId)}`;
-  }
-
-  function syncFromServer(onLoaded, onStatus) {
-    if (onStatus) onStatus('Загрузка...');
-    SheetStore.loadFromServer().then(serverState => {
-      if (serverState) {
-        onLoaded(serverState);
-        if (onStatus) onStatus('Файл ✓');
-      } else {
-        if (onStatus) onStatus('Сервер недоступен');
-      }
-    });
   }
 
   async function importFile(file, onImported, onStatus) {
@@ -76,7 +63,6 @@ window.SheetModules.exporter = (() => {
     exportJson,
     exportStaticHtml,
     exportXlsx,
-    syncFromServer,
     importFile
   };
 })();

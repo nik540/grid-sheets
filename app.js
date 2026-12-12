@@ -1,8 +1,9 @@
 // Точка входа: сборка DOM-ссылок, привязка глобальных событий и запуск приложения
 document.addEventListener('DOMContentLoaded', () => {
   const dom = {
-    grid: document.getElementById('grid'),
+    mainCarousel: document.getElementById('main-carousel'),
     titleEl: document.getElementById('doc-title'),
+    docCounter: document.getElementById('doc-counter'),
     statusEl: document.getElementById('save-status'),
     modeBadge: document.getElementById('mode-badge'),
     btnDel: document.getElementById('btn-del')
@@ -19,6 +20,19 @@ document.addEventListener('DOMContentLoaded', () => {
   ModMenu.init(appApi);
 
   dom.btnDel.addEventListener('click', () => appApi.deleteRow());
+
+  // Отслеживание горизонтального свайпа в карусели .main (scroll-snap)
+  let scrollSnapTimer = null;
+  dom.mainCarousel.addEventListener('scroll', () => {
+    clearTimeout(scrollSnapTimer);
+    scrollSnapTimer = setTimeout(() => {
+      const width = dom.mainCarousel.clientWidth;
+      if (width > 0) {
+        const newIdx = Math.round(dom.mainCarousel.scrollLeft / width);
+        appApi.selectDocByIndex(newIdx, false);
+      }
+    }, 80);
+  }, { passive: true });
 
   // Обработка ввода и вставки чистого текста в заголовок документа
   let titleChangedSinceFocus = false;
@@ -39,7 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Первичная отрисовка из кэша и синхронизация с сервером
+  // Первичная отрисовка и загрузка всех таблиц с сервера в карусель
   appApi.refresh();
   appApi.syncFromServer();
 });

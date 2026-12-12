@@ -81,7 +81,7 @@ const server = http.createServer((req, res) => {
     });
   }
 
-  // 4. Список сохраненных копий (бэкапов) для документа
+  // 4. Список сохранённых копий (бэкапов) для документа
   if (req.method === 'GET' && cleanUrl === '/api/backups') {
     return sendJson(res, 200, { backups: storage.listBackups(docId) });
   }
@@ -149,17 +149,30 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 9. Экспорт в статический HTML без JS
+  // 9. Экспорт в статический HTML без JS (одной или всех таблиц из карусели)
   if (req.method === 'GET' && cleanUrl === '/api/export-html') {
     try {
-      const themeParam = parsedUrl.searchParams.get('theme') || 'light';
-      const dataFile = storage.getSheetPath(docId);
-      const staticHtml = buildStaticHtml(ROOT_DIR, dataFile, themeParam);
-      res.writeHead(200, {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${storage.sanitizeId(docId)}.html"`
-      });
-      res.end(staticHtml);
+      const exportAll = parsedUrl.searchParams.get('all') === '1';
+      if (exportAll) {
+        const allDocs = storage.listDocs();
+        const files = allDocs.length
+          ? allDocs.map(d => storage.getSheetPath(d.id))
+          : [storage.getSheetPath(docId)];
+        const staticHtml = buildStaticHtml(ROOT_DIR, files, 'Все таблицы');
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="all-sheets.html"'
+        });
+        res.end(staticHtml);
+      } else {
+        const dataFile = storage.getSheetPath(docId);
+        const staticHtml = buildStaticHtml(ROOT_DIR, dataFile);
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${storage.sanitizeId(docId)}.html"`
+        });
+        res.end(staticHtml);
+      }
     } catch (e) {
       sendJson(res, 500, { error: 'export_html_failed', details: e.message });
     }

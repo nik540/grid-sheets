@@ -6,7 +6,6 @@
   <title>Мои Таблицы</title>
   <link rel="stylesheet" href="style.css">
 
-  <!-- Стили пользовательских блоков по Emmet-структуре -->
   <style id="template-styles">
     .block {
       background-color: rgba(94, 83, 115, 1);
@@ -95,21 +94,20 @@
 </head>
 <body spellcheck="false">
 
-  <!-- Верхняя панель -->
+  <!-- Зафиксированная верхняя панель -->
   <div class="top-bar" id="top-bar">
     <div id="doc-title" contenteditable="true" spellcheck="false">Новая таблица</div>
     <div class="status-group">
+      <span id="doc-counter" class="doc-counter"></span>
       <span id="mode-badge" class="mode-badge"></span>
       <span id="save-status">Готово</span>
     </div>
   </div>
 
-  <!-- Основная рабочая область по схеме .main > .container -->
-  <div class="main">
-    <div class="container" id="grid"></div>
-  </div>
+  <!-- Горизонтальная карусель таблиц с scroll-snap -->
+  <div class="main" id="main-carousel"></div>
 
-  <!-- Шаблон 1: .block__title > .element__title > .content__title -->
+  <!-- Шаблон 1: TITLE -->
   <template data-tpl="header" data-name="TITLE">
     <div class="row-group block__title">
       <div class="cell element__title" data-col="0">
@@ -118,7 +116,7 @@
     </div>
   </template>
 
-  <!-- Шаблон 2: .block > (.element > .content) + (.element__1 > .content__1) -->
+  <!-- Шаблон 2: BLOCK -->
   <template data-tpl="darkblock" data-name="BLOCK">
     <div class="row-group block">
       <div class="cell element" data-col="0">
@@ -130,7 +128,7 @@
     </div>
   </template>
 
-  <!-- Шаблон 3: .block__0 > (.element > .content__0) + (.element__1 > .content__00) -->
+  <!-- Шаблон 3: block -->
   <template data-tpl="darkblock-flat" data-name="block">
     <div class="row-group block__0">
       <div class="cell element" data-col="0">
@@ -142,7 +140,7 @@
     </div>
   </template>
 
-  <!-- Нижняя панель управления -->
+  <!-- Зафиксированная нижняя панель управления -->
   <div class="bottom-bar" id="bottom-bar">
     <button type="button" class="btn del-btn" id="btn-del">− Удалить</button>
     <button type="button" class="btn add-btn" id="btn-add">+ TITLE</button>
@@ -175,7 +173,8 @@
         <div class="option" id="btn-import">📂 Импорт</div>
         <div class="option" id="btn-export">⬇ JSON</div>
         <div class="option" id="btn-export-html">📄 HTML</div>
-        <div class="option" id="btn-export-xlsx">📊 Excel (.xlsx)</div>
+        <div class="option" id="btn-export-html-all">📚 Все в HTML</div>
+        <div class="option" id="btn-export-xlsx" style="flex: 1 1 100%; border-right: none;">📊 Скачать Excel (.xlsx)</div>
       </div>
       <input type="file" id="file-import-input" accept=".xlsx,.json" style="display: none;">
     </div>
@@ -202,7 +201,6 @@
     <div id="backups-list" class="docs-scroll-box"></div>
   </div>
 
-  <!-- Подключение всех модулей -->
   <script src="store.js"></script>
   <script src="docs.js"></script>
   <!-- <script src="themes.js"></script> -->
@@ -211,6 +209,7 @@
   <script src="clipboard.js"></script>
   <script src="renderer.js"></script>
   <script src="export-client.js"></script>
+  <script src="carousel.js"></script>
   <script src="actions.js"></script>
   <script src="menu.js"></script>
   <script src="app.js"></script>

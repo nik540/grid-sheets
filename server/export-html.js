@@ -1,24 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 
-// Сборка чистого статического HTML файла строго по структуре html>body>.main>.container>...
-function buildStaticHtml(rootDir, dataFile) {
-  const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
-  const rawData = fs.existsSync(dataFile)
-    ? JSON.parse(fs.readFileSync(dataFile, 'utf8'))
-    : { title: 'Таблица', rows: [] };
-
-  const tplStyleMatch = indexHtml.match(/<style id="template-styles">([\s\S]*?)<\/style>/i);
-  const tplStyles = tplStyleMatch ? tplStyleMatch[1] : '';
-
-  const templates = {};
-  const tplRegex = /<template[^>]*data-tpl="([^"]+)"[^>]*>([\s\S]*?)<\/template>/gi;
-  let match;
-  while ((match = tplRegex.exec(indexHtml)) !== null) {
-    templates[match[1]] = match[2].trim();
-  }
-  const defaultTplKey = Object.keys(templates)[0];
-
+// Рендеринг строк одной таблицы по HTML-шаблонам из index.html
+function renderSingleDocContainer(rawData, templates, defaultTplKey) {
   const renderedRows = (rawData.rows || []).map(row => {
     let rowHtml = templates[row.tpl] || templates[defaultTplKey] || '';
 
@@ -56,7 +40,37 @@ function buildStaticHtml(rootDir, dataFile) {
       .replace(/\s*spellcheck="[^"]*"/gi, '');
   }).join('\n');
 
-  const safeTitle = String(rawData.title || 'Таблица').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `    <div class="container">\n${renderedRows}\n    </div>`;
+}
+
+// Сборка чистого статического HTML файла (для одной или всех таблиц из массива dataFiles)
+function buildStaticHtml(rootDir, dataFiles, pageTitle = 'Мои Таблицы') {
+  const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  const filesList = Array.isArray(dataFiles) ? dataFiles : [dataFiles];
+
+  const tplStyleMatch = indexHtml.match(/<style id="template-styles">([\s\S]*?)<\/style>/i);
+  const tplStyles = tplStyleMatch ? tplStyleMatch[1] : '';
+
+  const templates = {};
+  const tplRegex = /<template[^>]*data-tpl="([^"]+)"[^>]*>([\s\S]*?)<\/template>/gi;
+  let match;
+  while ((match = tplRegex.exec(indexHtml)) !== null) {
+    templates[match[1]] = match[2].trim();
+  }
+  const defaultTplKey = Object.keys(templates)[0];
+
+  let resolvedTitle = pageTitle;
+  const containersHtml = filesList.map((filePath, idx) => {
+    const rawData = fs.existsSync(filePath)
+      ? JSON.parse(fs.readFileSync(filePath, 'utf8'))
+      : { title: 'Таблица', rows: [] };
+    if (idx === 0 && filesList.length === 1 && rawData.title) {
+      resolvedTitle = rawData.title;
+    }
+    return renderSingleDocContainer(rawData, templates, defaultTplKey);
+  }).join('\n');
+
+  const safeTitle = String(resolvedTitle).replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   return `<!DOCTYPE html>
 <html lang="ru">
@@ -104,9 +118,7 @@ ${tplStyles}
 </head>
 <body>
   <div class="main">
-    <div class="container">
-${renderedRows}
-    </div>
+${containersHtml}
   </div>
 </body>
 </html>`;
